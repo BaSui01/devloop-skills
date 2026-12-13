@@ -5,6 +5,8 @@ description: Use when changing business workflows, access rules, state transitio
 
 # Business Understanding
 
+Check `devloop-skills memory search "domain term"` for prior decisions. Trace `devloop-skills impact path/to/contract` back to actual consumers and verify rejection paths in runtime checks.
+
 Read relevant entries in `.agents/knowledge/business-domain.md`, `glossary.md` and `api-contracts.md` under the same directory. Treat extracted names as leads. Check current product decisions, contract definitions, route bindings, enforcement code and tests before inferring policy.
 
 1. Name the actor, resource owner, tenant scope, preconditions, transition, persisted effects and observable response. Distinguish identical terms with different meanings across modules.

@@ -21,6 +21,8 @@ allowed-tools:
 
 # UI Verification
 
+For a local page with a trusted reference, use `devloop-skills visual capture` before editing and `devloop-skills visual compare` after editing. Match viewports, themes and actions. Report diffs and unresolved runtime issues.
+
 Goal: turn "looks wrong" into a measured difference, fix the layer that causes it, and prove the fix on the same viewport and path. Numbers first, screenshots second, opinions never.
 
 ## When not to use

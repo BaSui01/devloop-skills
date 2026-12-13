@@ -5,6 +5,8 @@ description: Use before building or extending a screen to match an existing desi
 
 # Design System
 
+On a reachable local application, capture an agreed reference with `devloop-skills visual capture --name orders --url http://localhost:3000/orders`. Compare with `visual compare` using the same options, or add `--reference-url` for a same-origin peer. Inspect geometry, theme and pixel reports. Use separate named baselines with --click and --wait for meaningful UI states. Do not refresh a baseline merely to silence a difference.
+
 Read `.agents/rules/design-system.md` if present. Run `devloop-skills design` when a project scan is authorized and the design inventory needs rebuilding. Validate token names and component usage in the active theme and module.
 
 1. Prefer a user-supplied reference, then an active sibling route with a similar task and audience. Check imports, route registration and deprecations. For a new screen without a sibling, compose existing primitives using the project's documented layout and interaction rules.

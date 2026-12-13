@@ -51,6 +51,23 @@ Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antig
 | `run --resume --host snow -- npm test` | Continue the current task in the same workspace with an explicit check. |
 | `validate` | Check skill metadata and documentation links. |
 
+## Project intelligence in 0.4.1
+
+| Goal | Command |
+| --- | --- |
+| Index module dependencies and symbols | `devloop-skills graph` |
+| Trace callers, impact paths and tests | `devloop-skills impact src/orders.ts --json` |
+| Capture a Chrome baseline | `devloop-skills visual capture --name orders --url http://localhost:3000/orders` |
+| Compare both themes and viewports | Repeat the same command with `compare` in place of `capture` |
+| Inspect native roles and hooks | `devloop-skills activate --status --probe` |
+| Preview role and host selection | `devloop-skills run "Orders UI and API" --team auto --host codex --assign reviewer=snow --dry-run -- npm test` |
+| Find prior decisions | `devloop-skills memory search orders` |
+| Reconcile Git and filesystem changes | `devloop-skills watch --once`. Omit `--once` to keep watching. |
+| Check boundaries and design rules | `devloop-skills audit --json` |
+| Run local scenarios or live coding evaluations | `devloop-skills benchmark` or `devloop-skills benchmark --host codex` |
+
+Initialization configures supported native role files and hooks. Use `activate` to restore missing registrations. Local customizations are preserved. Go, Python and Chrome are needed for their respective checks. Run `npm ci` when working from source. Host benchmarks and multi-role runs invoke your authenticated provider. Opt into role routing with `--team auto`.
+
 ## Skills
 
 | Skill | Use for | Output |

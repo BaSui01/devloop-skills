@@ -4,6 +4,16 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-13
+
+### Added
+
+- Language-aware project graphs, caller and test impact paths for JavaScript, TypeScript, Go and Python.
+- Local browser design inventories, light and dark baselines, interaction replay, pixel and geometry comparisons.
+- Automatic local role and hook registration with separate discovery probes, plus optional role routing across hosts.
+- Searchable project decisions and source-linked memory, Git-aware refresh, project policy audits and repeatable offline or live coding benchmarks.
+- The CLI now bundles TypeScript, Playwright Core and PNG support as pinned dependencies. Go, Python and Chrome remain local tools.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

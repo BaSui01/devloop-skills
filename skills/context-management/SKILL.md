@@ -5,6 +5,8 @@ description: Use when returning after a session or agent switch, a branch change
 
 # Context Management
 
+For an active development session, use `devloop-skills watch --once` or keep `devloop-skills watch` in the foreground. Search durable local knowledge with `devloop-skills memory search "topic"`. Revalidate stale entries and use `memory add "decision" --source relative/path --replaces ID` only for confirmed decisions. Do not store secrets, guesses or session transcripts.
+
 Resolve the repository root, worktree and current revision. Check pending changes before assuming that another agent's result is present. Use the installed DevLoop CLI from the intended project.
 
 1. Inspect `devloop-skills task status` and the task's original goal, scope and criteria. Confirm they match the current request. If no matching task exists, keep unrelated work intact. Use `task resume` only for a matching task. Respect its current mode, pending approvals and remaining budget.

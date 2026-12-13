@@ -70,7 +70,7 @@ export const antigravityAdapter = {
       existsSync(mcpConfigPath) && readFileSync(mcpConfigPath, "utf8").includes("chrome-devtools");
     const activePort = findChromeDevToolsActivePort();
     return [
-      `Antigravity roles  : ${existsSync(join(roles, "researcher.md")) ? "briefs installed, host registration unverified" : "briefs missing"}`,
+      `Antigravity roles  : ${existsSync(join(roles, "researcher.md")) ? "briefs installed" : "briefs missing"}`,
       `Antigravity MCP    : ${hasChromeMcp ? "chrome-devtools configured" : "chrome-devtools not found in mcp_config.json (see templates/mcp_config.recommended.json)"}`,
       `Chrome DevTools    : ${activePort ? `DevToolsActivePort active (${activePort})` : "not detected (enable chrome://inspect/#remote-debugging for --autoConnect)"}`,
     ];

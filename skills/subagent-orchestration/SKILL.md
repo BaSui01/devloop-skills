@@ -20,7 +20,7 @@ Delegate only when the host permits it and parallel work has independent outputs
 | `browser-verifier` | Read-only live UI verification | Reproduction path, geometry, screenshots and runtime findings |
 | `reviewer` | Independent read-only review | Severity-ranked findings, evidence gaps and verdict |
 
-Snow App uses registered roles via `sub-agents-activate`, `sub-agents-continue` and `sub-agents-getResult`. Check `config-manage` scope `subAgents` first. A recommended JSON file alone does not register roles. Pass explicit acceptance items. Antigravity can use available roles or define a role from its Markdown brief through `define_subagent`, then `invoke_subagent`. Codex uses available native roles such as those in `.codex/agents/*.toml`. Confirm actual availability on each host.
+The installer configures Codex TOML roles, Snow App Markdown roles and hooks, and Antigravity Markdown roles. Run `devloop-skills activate --status --probe` for local discovery signals. Verify role availability with the current host. Use native delegation if available and the task allows it. In the CLI, `run --team auto` dispatches role-specific sessions in order and accepts explicit host assignments. Keep one writer active in a shared checkout.
 
 ## Assign and verify
 

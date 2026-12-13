@@ -1,6 +1,6 @@
 {
   "name": "devloop-skills",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Cross-agent autonomous development framework for Codex, Antigravity and Snow App with local project knowledge, design references and resumable verified tasks.",
   "type": "module",
   "bin": {
@@ -54,5 +54,10 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "playwright-core": "1.60.0",
+    "pngjs": "7.0.0",
+    "typescript": "5.9.3"
   }
 }

@@ -7,6 +7,9 @@
 - 切换 Agent、分支或会话时，用 `context-management` 核对工作区、`devloop-skills task status` 与 `devloop-skills verify`。上下文过期且允许写入时执行 `devloop-skills refresh` 并复核。未初始化的项目在获准安装时使用 `devloop-skills init`。工具或技能缺失时直接查源码并说明实际限制。
 - 修改前用 `project-conventions` 找到同模块仍在使用的实现、公共封装和检查命令。涉及业务规则时用 `business-understanding` 核实术语、角色、租户、状态流转、副作用和拒绝路径。重大决策用 `decision-notes` 留下取舍依据。
 
+- 需要核对依赖时执行 `devloop-skills graph` 和 `devloop-skills impact <相对路径>`。查阅 `devloop-skills memory search <关键词>` 的已确认决定。跨提交恢复可用 `devloop-skills watch --once` 更新索引，检查变更和受影响的测试。
+- 用 `devloop-skills audit` 核对边界与项目规则。本机页面可用 `devloop-skills visual capture` 建立基线，再用 `visual compare` 对照同主题、视口和状态的截图与测量结果。只在授权多角色执行时使用 `run --team auto`。受派发的子任务不得递归启动运行器。
+
 ### 自主推进
 
 - 按请求意图选择技能，不依赖特定关键词或某一宿主的 Hook。已授权且目标明确的开发默认使用 `autonomous-development`，简单改动直接完成。对照当前模块解决可查明的细节，只有影响产品语义、权限、不可逆操作等未决选择才通过 `grilling` 集中提问，继续推进不依赖答案的工作。

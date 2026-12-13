@@ -1,0 +1,3 @@
+node_modules/
+devloop-skills-*.tgz
+.agents/state/

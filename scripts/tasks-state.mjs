@@ -4,6 +4,7 @@ import {
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { directoryRules, ignored } from "./context/sources.mjs";
 
 const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 const SKIP = /^(?:\.git|\.svn|\.hg|\.next|\.nuxt|\.venv|__pycache__|node_modules|vendor|dist|coverage|build|target|out|\.cache|\.codex|\.snow|\.agents)$/i;
@@ -29,13 +30,15 @@ function hashFile(file) {
 // Receipts and local agent state must not invalidate their own checks.
 export function fingerprint(project) {
   const hash = createHash("sha256");
-  function visit(dir, prefix) {
+  function visit(dir, prefix, inherited = []) {
     const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1);
+    const rules = directoryRules(project, prefix, entries, inherited);
     for (const entry of entries) {
       if (SKIP.test(entry.name) || PRIVATE.test(entry.name)) continue;
       const full = join(dir, entry.name);
       const path = prefix + entry.name;
-      if (entry.isDirectory()) visit(full, path + "/");
+      if (ignored(rules, path, entry)) continue;
+      if (entry.isDirectory()) visit(full, path + "/", rules);
       if (entry.isFile()) hash.update(JSON.stringify([path, hashFile(full)]));
     }
   }

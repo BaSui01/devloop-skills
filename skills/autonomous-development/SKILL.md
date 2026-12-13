@@ -5,6 +5,8 @@ description: Use for end-to-end implementation, a queued development goal or res
 
 # Autonomous Development
 
+Use `run --team auto` for authorized multi-role work. Preview role selection with --dry-run. Assign a specialist to another installed host with --assign reviewer=codex. Respect the project brief, read-only roles, recorded memory and final gate. CLI workers under a parent driver never start nested runs or update shared task state.
+
 The host agent makes decisions and uses tools. The DevLoop CLI persists task progress and runs explicitly supplied checks. Use the project CLI from the intended workspace. Only the parent agent advances shared tasks.
 
 ## Establish the goal

@@ -5,6 +5,7 @@ import { stdin as input, stdout as output } from "node:process";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { analyzeProject, inspectContext } from "../scripts/context.mjs";
+import { activateHosts } from "../scripts/activate.mjs";
 import { selectAdapters } from "../scripts/adapters/index.mjs";
 import {
   listAvailableSkills,
@@ -75,6 +76,14 @@ Commands:
   verify      Check context freshness and managed reports without writing
   task        Start, dispatch, check, resume or complete work (task --help)
   run         Drive a host with an explicit check and retry budget (run --help)
+  graph       Analyze declarations, imports, references and calls
+  impact      Trace affected consumers and tests from a relative path
+  visual      Capture or compare local browser baselines
+  activate    Configure host roles and hooks, or inspect with --status
+  memory      Record, supersede or search decisions with source evidence
+  watch       Refresh context and impact on edits or Git changes (--once for one pass)
+  audit       Inspect boundaries, conventions, design tokens and stale decisions
+  benchmark   Exercise offline scenarios or a named local host
   uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
   doctor      Inspect installed skills, rules, lockfile, and native adapters
@@ -224,6 +233,10 @@ function runDoctor(target, scope, projectDir) {
   }
 
   console.log("\n[Native Adapters]");
+  const activation = activateHosts({ target, scope, projectDir, status: true });
+  for (const host of activation.hosts) {
+    console.log(`  ${host.id}: ${host.roles.length} roles, ${host.hooks.length} hooks, ${host.configured ? "configured" : "incomplete"} (activate --status --probe for discovery)`);
+  }
   for (const adapter of selectAdapters(target)) {
     for (const line of adapter.inspect({ scope, projectDir, repoRoot })) {
       console.log(`  ${line}`);
@@ -312,6 +325,17 @@ Done! Quick-start prompts in Snow App / Antigravity / Codex:
 
 async function main() {
   const args = process.argv.slice(2);
+  const handlers = {
+    graph: ["graph", "runGraph"], impact: ["graph", "runGraph"],
+    visual: ["visual", "runVisual"], activate: ["activate", "runActivate"],
+    memory: ["memory", "runMemory"], watch: ["watch", "runWatch"],
+    audit: ["audit", "runAudit"], benchmark: ["benchmark", "runBenchmark"],
+  };
+  if (Object.hasOwn(handlers, args[0])) {
+    const [file, handler] = handlers[args[0]];
+    const module = await import(`../scripts/${file}.mjs`);
+    return module[handler](file === "graph" ? args : args.slice(1));
+  }
   if (args[0] === "task") {
     const { runTask, taskHelp } = await import("../scripts/tasks.mjs");
     if (!args[1] || ["-h", "--help", "help"].includes(args[1])) return console.log(taskHelp);
@@ -356,6 +380,8 @@ async function main() {
     return;
   }
   if (opts.command === "uninstall") {
+    const removal = activateHosts({ ...opts, remove: true });
+    for (const info of removal.hosts) for (const issue of info.issues) console.warn(issue);
     uninstallSkills({
       target: opts.target,
       scope: opts.scope,
@@ -398,6 +424,11 @@ async function main() {
   });
 
   if (!opts.dryRun) {
+    const result = activateHosts(opts);
+    for (const host of result.hosts) {
+      console.log(`  ${host.id}: ${host.roles.length} roles, ${host.hooks.length} hooks configured`);
+      for (const issue of host.issues) console.warn("  " + issue);
+    }
     printNextSteps();
   }
 }

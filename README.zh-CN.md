@@ -53,6 +53,23 @@ npx devloop-skills@latest task status
 | `run --resume --host snow -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
 | `validate` | 校验技能和文档结构 |
 
+## 0.4.1 项目分析、协作与验收
+
+| 需求 | 从项目根目录执行 |
+| --- | --- |
+| 建立文件依赖图和符号索引 | `devloop-skills graph` |
+| 查引用、调用者、影响路径和相关测试 | `devloop-skills impact src/orders.ts --json` |
+| 采集本机 Chrome 视觉基线 | `devloop-skills visual capture --name orders --url http://localhost:3000/orders` |
+| 比对深浅主题、两种视口和实际 DOM 样式 | 将上一条的 `capture` 换成 `compare` |
+| 核对角色、Hook 和宿主发现情况 | `devloop-skills activate --status --probe` |
+| 预览按任务选择的角色与宿主 | `devloop-skills run "订单查询 API 和前端" --team auto --host codex --assign reviewer=snow --dry-run -- npm test` |
+| 检索决策与历史依据 | `devloop-skills memory search 订单` |
+| 按文件与 Git 变更更新受影响的知识 | `devloop-skills watch --once`，去掉 `--once` 在前台持续监听 |
+| 审查项目约定、依赖边界与样式 | `devloop-skills audit --json` |
+| 离线场景评测或实际模型编码 | `devloop-skills benchmark` 或 `devloop-skills benchmark --host codex` |
+
+项目初始化会自动配置所选宿主支持的本地角色和 Hook。用 `activate` 修复缺失项，已定制的配置会保留。按需安装 Go、Python 和 Chrome。开发本仓库时先运行 `npm ci`。真实模型评测和多角色开发会调用已登录的宿主。用 `--team auto` 启动协作，省略时保持单角色模式。
+
 ## 技能
 
 | 技能 | 职责 | 输出 |

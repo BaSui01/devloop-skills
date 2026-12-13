@@ -32,7 +32,10 @@ const parseContext = () => {
 };
 
 const pass = (context = "") => {
-  if (context) process.stdout.write(`${context}\n`);
+  if (context) {
+    const result = process.argv.includes("--inject") ? JSON.stringify({ additionalContext: context }) : context;
+    process.stdout.write(result + "\n");
+  }
   process.exit(0);
 };
 
@@ -45,7 +48,24 @@ const context = parseContext();
 const cwd =
   typeof context.cwd === "string" && context.cwd ? context.cwd : process.cwd();
 
+if (process.argv.includes("--global")) {
+  const event = { classify: "onUserMessage", guard: "beforeToolCall", evidence: "onSubAgentComplete" }[mode];
+  if (event) {
+    const config = join(cwd, ".snow", "hooks", event + ".json");
+    try {
+      const actions = JSON.parse(readFileSync(config, "utf8"))[event];
+      const cmd = "node .snow/hooks/snow-workflow-hook.mjs " + mode + (mode === "classify" ? " --inject" : "");
+      if (actions.some((r) => r?.description === "DevLoop " + mode &&
+          r.hooks?.some((h) => h.enabled === true && h.command === cmd)) &&
+          existsSync(join(cwd, ".snow/hooks/snow-workflow-hook.mjs"))) pass();
+    } catch {
+      // An absent or invalid project hook leaves the global rule active.
+    }
+  }
+}
+
 const WRITE_TOOLS = new Set([
+  "filesystem-edit",
   "filesystem-replace_edit",
   "filesystem-create",
   "filesystem-copy",

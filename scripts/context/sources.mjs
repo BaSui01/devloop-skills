@@ -66,7 +66,7 @@ function matchesPath(pattern, parts) {
   return positions.has(parts.length);
 }
 
-function ignored(rules, relative, entry) {
+export function ignored(rules, relative, entry) {
   let result = false;
   for (const rule of rules) {
     if (rule.directory && !entry.isDirectory()) continue;
@@ -78,17 +78,25 @@ function ignored(rules, relative, entry) {
   return result;
 }
 
-function* walk(root, folder = "", inherited = []) {
-  const entries = readdirSync(join(root, folder), { withFileTypes: true });
+export function directoryRules(root, folder, entries, inherited) {
   const rules = [...inherited];
   for (const file of [".gitignore", ".devloopignore"]) {
     if (!entries.some((e) => e.name === file && e.isFile())) continue;
     rules.push(...ignoreRules(folder, readFileSync(join(root, folder, file), "utf8")));
   }
+  return rules;
+}
+
+function* walk(root, folder = "", inherited = []) {
+  const entries = readdirSync(join(root, folder), { withFileTypes: true });
+  const rules = directoryRules(root, folder, entries, inherited);
   for (const entry of entries) {
     const name = entry.name;
     const path = folder + name;
-    if ((name.startsWith(".") && !CONFIG.test(name)) || PRIVATE.test(name) || OMIT.test(name)) continue;
+    // Re-exported, generated contracts can be the project's public API.
+    const contracts = name === "generated" && entry.isDirectory() &&
+      /(?:^|\/)(?:contracts|api|schemas)(?:\/src)?\/$/i.test(folder);
+    if ((name.startsWith(".") && !CONFIG.test(name)) || PRIVATE.test(name) || (OMIT.test(name) && !contracts)) continue;
     if (/[\x00-\x1f]/.test(name) || ignored(rules, path, entry)) continue;
     if (entry.isDirectory()) {
       yield* walk(root, path + "/", rules);

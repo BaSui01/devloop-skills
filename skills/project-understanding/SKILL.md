@@ -5,6 +5,8 @@ description: Use when onboarding to a repository or tracing an unfamiliar module
 
 # Project Understanding
 
+Run `devloop-skills graph` for a language-aware snapshot and `devloop-skills impact path/to/file` for reverse paths, callers and affected tests. Recheck warnings, generated contracts, dynamic calls and omitted imports against source.
+
 Start at the target workspace. Read its instructions and `.agents/rules/project-guide.md` when present. Consult `.agents/knowledge/project-map.md` and `modules/index.md` under that knowledge directory to narrow the search. For an authorized first scan, use `devloop-skills analyze`. In a read-only review, inspect the underlying files directly.
 
 1. Resolve the nearest manifest and workspace, then check the launcher, router or package exports. Follow aliases and feature flags to the implementation actually reached. Check `.agents/rules/architecture.md` against imports and callers.

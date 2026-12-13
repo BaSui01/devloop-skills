@@ -51,7 +51,7 @@ export const snowAdapter = {
     const subagentsTpl = join(baseDir, "subagents.recommended.json");
     return [
       `Snow workflow hook : ${existsSync(hookPath) && existsSync(join(baseDir, "hooks", "verify-notes.mjs")) ? "files installed, activation unverified" : "missing or incomplete (install --with-hooks)"}`,
-      `Snow subagents cfg : ${existsSync(subagentsTpl) ? `template only, import via config-manage (${subagentsTpl})` : "not installed (install --with-agents)"}`,
+      `Snow subagents cfg : ${existsSync(subagentsTpl) ? "role source installed" : "not installed (install --with-agents)"}`,
     ];
   },
 };

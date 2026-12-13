@@ -16,8 +16,8 @@ devloop-skills verify
 | Host | Project-level integration | Run an agent |
 | --- | --- | --- |
 | Codex | AGENTS.md, .agents/skills, .codex/agents/*.toml | `--host codex` uses `codex exec` with workspace writes |
-| Antigravity | AGENTS.md, .agents/skills, .agents/rules, .agents/devloop-roles | `--host antigravity` uses `agy --print`. Use the role briefs to define available native subagents. |
-| Snow App | .snow/ROLE.md, .snow/skills, .snow/hooks, .snow/subagents.recommended.json | `--host snow` uses `snow --ask`. Import the role entries with config-manage scope=subAgents and activate hooks separately. |
+| Antigravity | AGENTS.md, .agents/skills, .agents/rules, .agents/devloop-roles | `--host antigravity` uses `agy --print`. Project roles are registered in .agents/agents. |
+| Snow App | .snow/ROLE.md, .snow/skills, .snow/hooks, .snow/subagents.recommended.json | `--host snow` uses `snow --ask`. Markdown roles and hook event files are installed under .snow/agents and .snow/hooks. |
 
 Refresh the host session after installation. `doctor` reports files and local setup signals. Confirm role discovery and permissions inside the host. Each writer has a scope. The parent handles shared contracts, assigns disjoint work, integrates changes and repeats the combined checks. If a role is unavailable, its brief can guide the main agent directly.
 
@@ -70,70 +70,58 @@ Use `task resume` when returning to the same checkout. The parent owns .agents/s
 
 Run `node scripts/evaluate-host.mjs codex`, `node scripts/evaluate-host.mjs snow` or `node scripts/evaluate-host.mjs antigravity` from a checkout. Each explicit call uses the configured provider in a disposable project. A shared order formatter and independent assertions verify whether the agent reused existing code, matched formatting and left the reference intact. Run `npm test` for offline scenarios including failed checks, expired evidence and recovery.
 
-## Optional Snow hooks
+## Native activation
 
-Configure the selected hooks with `config-manage action=set scope=hooks key=<hookType> projectId=""`, then read them back and confirm every action has `"enabled": true`.
+The CLI installer configures roles and Snow hooks automatically unless disabled with `--no-agents` or `--no-hooks`. Run `activate --status --probe` inside the project and optionally add `--scope global`. Use `activate` to repair a missing registration. Checks for host discovery do not run on installation. Reload your session if necessary. A CLI version check only proves Snow is installed. Codex prompt discovery verifies a skill. Antigravity can report visibility of all eight roles. These checks cannot attest to tool permissions for future tasks.
 
-`onUserMessage` classifies each incoming message with the workflow script and injects the matching instruction; a message that matches neither pattern produces no output:
+A customized file is preserved and reported. Inspect the diff before resolving conflicts. Uninstall removes recognized registrations. Raw synchronization with scripts/sync-skills.mjs only stages the underlying files. Run the CLI activation step separately when using that entry point.
+
+## Trace a change
+
+```sh
+devloop-skills graph
+devloop-skills impact src/orders.ts --json
+devloop-skills watch --once
+devloop-skills audit
+```
+
+The graph stores paths, definitions, imports, types, calls and references in .agents/state/graph.json. JS and TS use the TypeScript compiler. The Go and Python helpers use the locally installed Go 1.18+ and Python 3.9+ standard libraries. Review warnings for missing interpreters, excluded modules or bounded inputs. Dynamic dispatch, external packages and runtime conditions can change actual behavior. Check callers and tests before relying on a link. Impact can use the saved graph if a file was deleted before the next refresh.
+
+Use `watch --interval 3000 --json` for a foreground polling process. Stop with Ctrl+C. It reconciles source hashes with the previous index, Git branch, HEAD, staged and tracked changes. It also works outside Git. Changed and deleted dependencies use both snapshots. The watcher does not run build commands. `watch --once` provides the same reconciliation in CI.
+
+## Memory and policy
+
+```sh
+devloop-skills memory add "Use the order formatter for refunds" --kind rule --source src/orders.ts
+devloop-skills memory search formatter --history
+```
+
+Use repeated --source paths to track evidence. Update an existing entry with `memory add "new decision" --replaces ID --source path`. The project ledger lives at .agents/knowledge/memory.json. Search includes implemented decision notes. The runtime passes bounded memory to host sessions and replaces stale claims with a reminder to recheck their sources. Keep sensitive information out of both.
+
+Audit checks source freshness, decision drift and module cycles. An optional .agents/rules/audit.json adds explicit team policies. Example
 
 ```json
 {
-  "rules": [
-    {
-      "description": "Route symptom and change messages into the matching workflow",
-      "hooks": [
-        {
-          "type": "command",
-          "command": "node \"<project>/.snow/hooks/snow-workflow-hook.mjs\" classify",
-          "timeout": 3000,
-          "enabled": true
-        }
-      ]
-    }
-  ]
+  "forbiddenImports": [{ "from": "src/domain", "to": "src/infrastructure" }],
+  "tokenOnly": ["src/views"],
+  "indent": "spaces",
+  "maxDependencies": 30
 }
 ```
 
-`beforeToolCall` and `onSubAgentComplete` run the workflow script:
+Paths are exact files or directory prefixes. Token and indentation rules use the bounded static inventory. Audit flags literal colors in captured declarations, forbidden dependency edges, and indentation mismatches. Warnings fail only with --strict. Use the project's linters and visual checks for full coverage.
 
-```json
-{
-  "rules": [
-    {
-      "description": "Block source edits during unconfirmed diagnosis and destructive git",
-      "matcher": "toolName:filesystem-replace_edit,toolName:filesystem-create,toolName:filesystem-copy,toolName:bash-*",
-      "hooks": [
-        {
-          "type": "command",
-          "command": "node \"<project>/.snow/hooks/snow-workflow-hook.mjs\" guard",
-          "timeout": 5000,
-          "enabled": true
-        }
-      ]
-    }
-  ]
-}
+## Baseline and compare
+
+```sh
+devloop-skills visual capture --name orders --url http://localhost:3000/orders --selector main
+devloop-skills visual compare --name orders --url http://localhost:3000/orders --selector main
 ```
 
-```json
-{
-  "rules": [
-    {
-      "description": "Reject implementation summaries without evidence",
-      "hooks": [
-        {
-          "type": "command",
-          "command": "node \"<project>/.snow/hooks/snow-workflow-hook.mjs\" evidence",
-          "timeout": 5000,
-          "enabled": true
-        }
-      ]
-    }
-  ]
-}
-```
+Use installed Chrome or set DEVLOOP_CHROME. Both invocations must specify the same recipe. Add --click and --wait to replay a state. Add --reference-url on compare for a different reference path on the same origin. The default captures desktop and mobile views in both themes. It uses fresh isolated browser contexts, restricts the main URL to loopback and blocks cross-origin resources. Keep local pages free of private data. CSS measurements, visible control inventories, runtime failures, PNGs and pixel diffs are saved under .agents/state/visual. Tolerance applies to pixel ratios. Styles and geometry are checked separately. A failed capture leaves the existing baseline intact.
 
-Replace `<project>` with the absolute project path, or point to the global installation for global hooks. A hook that errors is skipped, so the guard raises the bar; it is not a security boundary.
+## Role selection and evaluation
 
+Use `run --team auto --host codex --assign reviewer=snow "Implement an order API" -- npm test`. Preview with --dry-run. Based on the goal and scope, the CLI chooses a researcher, optional architect and designer, one or more specialist writers and independent verification roles. Sessions run sequentially, passing prior observations to subsequent roles. A blocked specialist stops the run. Read-only assignments are checked for source changes. The host enforces filesystem permissions. The check budget counts attempts, each of which can invoke multiple paid host sessions. Results are in .agents/state/team.json.
 
-For note validation, configure the project-level afterToolCall hook to run the installed script with `verify`. Enable it only in a project using decision notes. The installer ships its validator even for minimal presets. Check hook activation in Snow itself. Writer receipts use the JSON format in [subagent-orchestration](skills/subagent-orchestration/SKILL.md). The receipt check validates structure. The parent must verify the underlying changes and check results.
+Use `benchmark --json` for four offline checks. Use `benchmark --host codex --case reuse --team` to measure a real team run with an isolated Git baseline. The second live case is access control (`--case access`). Omit --case for both. Each successful scenario earns one point. The percentage and durations describe these cases only.
