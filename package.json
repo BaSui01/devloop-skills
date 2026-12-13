@@ -24,7 +24,7 @@
     "assets/"
   ],
   "scripts": {
-    "build": "tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.json && tsc --project tsconfig.dashboard.json",
     "prepack": "npm run build",
     "pretest": "npm run build",
     "prerelease:check": "npm run build",

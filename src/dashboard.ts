@@ -187,7 +187,13 @@ export function dashboardData(root: string) {
 }
 
 const assets = new Map([
-  ["/", ["index.html", "text/html"]], ["/app.js", ["app.js", "text/javascript"]], ["/app.css", ["app.css", "text/css"]],
+  ["/", ["index.html", "text/html"]],
+  ["/app.css", ["app.css", "text/css"]],
+  ["/js/app.js", ["js/app.js", "text/javascript"]],
+  ["/js/types.js", ["js/types.js", "text/javascript"]],
+  ["/js/format.js", ["js/format.js", "text/javascript"]],
+  ["/js/graph.js", ["js/graph.js", "text/javascript"]],
+  ["/js/views.js", ["js/views.js", "text/javascript"]],
 ]);
 
 export async function startDashboard(project: string, port = 0) {
