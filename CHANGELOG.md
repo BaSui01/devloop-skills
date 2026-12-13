@@ -4,7 +4,23 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
+
+- Cross-platform CLI (`bin/cli.mjs`) with `install`, `uninstall`, `list`, `doctor`, and `validate` commands for Windows, macOS, and Linux.
+- DSH-inspired native platform adapters (`scripts/adapters/snow.mjs`, `antigravity.mjs`, `codex.mjs`) and `.devloop-lock.json` state tracking.
+- 5 new skills: `modern-web-guidance`, `react-typescript-engineering`, `browser-devtools-debugging`, `backend-engineering`, and `subagent-orchestration` (13 skills total).
+- Native Codex `agents/openai.yaml` metadata on all 13 skills and 4 `.toml` custom subagents (`templates/codex-agents/`).
+- Native Snow App `config-manage` subagent payload (`templates/snow-agents/subagents.json`) and `--with-hooks` installation.
+- Project-first defaults (`--scope project`), `.agents/rules/project-guide.md` scaffolding (`templates/PROJECT_GUIDE.md`), and closed-loop OpenAI/Gemini/Anthropic prompt engineering rules (`templates/GLOBAL_RULES.md`).
+- Release preflight gate (`scripts/release-check.mjs`) and `node:test` suite (`tests/cli.test.mjs`).
+
+### Changed
+
+- Renamed package and repository from `snow-app-skills` to `devloop-skills`.
+- Updated `assets/banner.svg` and `assets/flow.svg` for multi-agent closed-loop workflows.
+- Aligned `grilling` and `subagent-orchestration` to invoke each host agent's native interactive and subagent tools.
 
 - `decision-notes`: folder-as-state decision notes under `.agents/notes/<lifecycle>/<class>/`, with templates, rejected-alternative rules and a zero-dependency `verify-notes` check.
 - Repository-wide `.agents/notes/` tree, one bootstrap note, and a `scripts/verify-notes.mjs` wrapper wired into the `validate` workflow.

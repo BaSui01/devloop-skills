@@ -7,7 +7,9 @@ import { spawnSync } from "node:child_process";
 import {
   listAvailableSkills,
   repoRoot,
+  resolveLockPath,
   syncSkills,
+  uninstallSkills,
 } from "../scripts/sync-skills.mjs";
 
 function makeTempDir(prefix) {
@@ -102,10 +104,12 @@ test("project scope installs .snow, .agents/skills, AGENTS.md, and .agents/rules
 
     assert.ok(existsSync(join(project, ".snow", "skills", "grilling", "SKILL.md")));
     assert.ok(existsSync(join(project, ".snow", "hooks", "snow-workflow-hook.mjs")));
+    assert.ok(existsSync(join(project, ".snow", "subagents.recommended.json")));
     assert.ok(existsSync(join(project, ".agents", "skills", "plan-execute", "SKILL.md")));
     assert.ok(existsSync(join(project, ".codex", "agents", "implementer.toml")));
     assert.ok(existsSync(join(project, "AGENTS.md")));
     assert.ok(existsSync(join(project, ".agents", "rules", "devloop-workflow.md")));
+    assert.ok(existsSync(resolveLockPath("project", project)));
 
     const guidePath = join(project, ".agents", "rules", "project-guide.md");
     assert.ok(existsSync(guidePath));
@@ -122,6 +126,11 @@ test("project scope installs .snow, .agents/skills, AGENTS.md, and .agents/rules
       dryRun: false,
     });
     assert.equal(readFileSync(guidePath, "utf8"), "# Custom Pitfalls\n- keep me\n");
+
+    uninstallSkills({ target: "all", scope: "project", projectDir: project });
+    assert.ok(!existsSync(join(project, ".snow", "skills", "grilling", "SKILL.md")));
+    assert.ok(!existsSync(join(project, ".agents", "skills", "plan-execute", "SKILL.md")));
+    assert.ok(!existsSync(resolveLockPath("project", project)));
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

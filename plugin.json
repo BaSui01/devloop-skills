@@ -1,7 +1,7 @@
 {
   "name": "devloop-skills",
   "displayName": "DevLoop Skills",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cross-agent engineering, modern web, browser debugging, and workflow skills with native support for Snow App, Antigravity, and Codex.",
   "author": {
     "name": "BaSui01"

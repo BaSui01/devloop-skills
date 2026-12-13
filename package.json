@@ -1,6 +1,6 @@
 {
   "name": "devloop-skills",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Cross-agent engineering, modern web, browser debugging, and closed-loop workflow skills with native support for Snow App, Antigravity, and Codex across Windows, macOS, and Linux.",
   "type": "module",
   "bin": {
@@ -19,8 +19,10 @@
   ],
   "scripts": {
     "validate": "node scripts/validate-skills.mjs",
-    "sync": "node scripts/sync-skills.mjs --target all --scope global --mode auto",
-    "sync:copy": "node scripts/sync-skills.mjs --target all --scope global --mode copy",
+    "sync": "node scripts/sync-skills.mjs --target all --scope project --mode auto",
+    "sync:copy": "node scripts/sync-skills.mjs --target all --scope project --mode copy",
+    "test": "node --test tests/cli.test.mjs",
+    "release:check": "node scripts/release-check.mjs",
     "cli": "node bin/cli.mjs"
   },
   "keywords": [

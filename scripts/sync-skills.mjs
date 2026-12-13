@@ -15,6 +15,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { selectAdapters } from "./adapters/index.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = resolve(__dirname, "..");
@@ -24,7 +25,7 @@ const isWindows = process.platform === "win32";
 export function parseArgs(argv) {
   const opts = {
     target: "all",
-    scope: "global",
+    scope: "project",
     mode: "auto",
     projectDir: process.cwd(),
     skills: null,
@@ -73,55 +74,51 @@ export function parseArgs(argv) {
 function printHelp() {
   console.log(`Usage: node scripts/sync-skills.mjs [options]
 
-Cross-platform native sync for Windows, macOS, and Linux.
+Cross-platform native sync via platform adapters (Snow App, Antigravity, Codex).
 
 Options:
   --target <snow|antigravity|codex|all>   Target agent platform (default: all)
-  --scope <global|project>                Install globally or into a project (default: global)
-  --mode <auto|symlink|junction|copy>     Sync mode (default: auto; junction on Windows, symlink on macOS/Linux)
+  --scope <project|global>                Install into a project or globally (default: project)
+  --mode <auto|symlink|junction|copy>     Sync mode (default: auto)
   --project <path>                        Project root when --scope project (default: cwd)
   --skills <a,b,c>                        Comma-separated skill names (default: all)
-  --with-rules                            Idempotently inject closed-loop workflow rules into agent rule files
-  --with-hooks                            Install Snow App workflow hook script (snow-workflow-hook.mjs)
-  --with-agents                           Install Codex native custom subagents (.toml) into ~/.codex/agents or .codex/agents
+  --with-rules                            Idempotently inject closed-loop workflow rules
+  --with-hooks                            Install Snow App workflow hook script
+  --with-agents                           Install Codex .toml & Snow App subagent configs
   --dry-run                               Print planned actions without writing
   -h, --help                              Show help
 `);
 }
 
-export function resolveGlobalHomes() {
-  const home = homedir();
-  const snowHome = process.env.SNOW_HOME ? resolve(process.env.SNOW_HOME) : join(home, ".snow");
-  const geminiConfigHome = process.env.GEMINI_CONFIG_DIR
-    ? resolve(process.env.GEMINI_CONFIG_DIR)
-    : join(home, ".gemini", "config");
-  const codexHome = process.env.CODEX_HOME ? resolve(process.env.CODEX_HOME) : join(home, ".codex");
-  const geminiHome = process.env.GEMINI_HOME ? resolve(process.env.GEMINI_HOME) : join(home, ".gemini");
-  return { snowHome, geminiConfigHome, codexHome, geminiHome };
-}
-
 export function resolveTargetDirs(target, scope, projectDir) {
-  const dirs = [];
-  const want = (name) => target === "all" || target === name;
-
-  if (scope === "global") {
-    const { snowHome, geminiConfigHome, codexHome } = resolveGlobalHomes();
-    if (want("snow")) dirs.push({ name: "snow", dir: join(snowHome, "skills") });
-    if (want("antigravity")) dirs.push({ name: "antigravity", dir: join(geminiConfigHome, "skills") });
-    if (want("codex")) dirs.push({ name: "codex", dir: join(codexHome, "skills") });
-  } else if (scope === "project") {
-    if (want("snow")) dirs.push({ name: "snow", dir: join(projectDir, ".snow", "skills") });
-    if (want("antigravity") || want("codex")) {
-      dirs.push({ name: "antigravity+codex", dir: join(projectDir, ".agents", "skills") });
-    }
-  } else {
+  if (scope !== "global" && scope !== "project") {
     throw new Error(`Invalid --scope "${scope}". Expected global or project.`);
   }
-
-  if (dirs.length === 0) {
-    throw new Error(`Invalid --target "${target}". Expected snow, antigravity, codex, or all.`);
+  const adapters = selectAdapters(target);
+  const byDir = new Map();
+  for (const adapter of adapters) {
+    const dir = adapter.skillsDir(scope, projectDir);
+    const existing = byDir.get(dir);
+    if (existing) {
+      existing.name = `${existing.name}+${adapter.id}`;
+    } else {
+      byDir.set(dir, { name: adapter.id, dir });
+    }
   }
-  return dirs;
+  return [...byDir.values()];
+}
+
+export function resolveRuleFiles(target, scope, projectDir) {
+  const adapters = selectAdapters(target);
+  const byFile = new Map();
+  for (const adapter of adapters) {
+    for (const entry of adapter.ruleFiles(scope, projectDir)) {
+      if (!byFile.has(entry.file)) {
+        byFile.set(entry.file, entry);
+      }
+    }
+  }
+  return [...byFile.values()];
 }
 
 export function listAvailableSkills() {
@@ -176,68 +173,6 @@ function linkOrCopy(src, dest, mode) {
   }
 }
 
-export function resolveRuleFiles(target, scope, projectDir) {
-  const files = [];
-  const want = (name) => target === "all" || target === name;
-  if (scope === "global") {
-    const { snowHome, codexHome, geminiHome } = resolveGlobalHomes();
-    if (want("snow")) files.push({ name: "snow", file: join(snowHome, "ROLE.md") });
-    if (want("antigravity")) files.push({ name: "antigravity", file: join(geminiHome, "GEMINI.md") });
-    if (want("codex")) files.push({ name: "codex", file: join(codexHome, "AGENTS.md") });
-  } else {
-    if (want("snow")) files.push({ name: "snow", file: join(projectDir, ".snow", "ROLE.md") });
-    if (want("antigravity") || want("codex")) {
-      files.push({ name: "antigravity+codex", file: join(projectDir, "AGENTS.md") });
-    }
-    if (want("antigravity")) {
-      files.push({
-        name: "antigravity-rule",
-        file: join(projectDir, ".agents", "rules", "devloop-workflow.md"),
-      });
-    }
-  }
-  return files;
-}
-
-export function syncHooks(target, scope, projectDir, dryRun) {
-  if (target !== "all" && target !== "snow") return;
-  const srcHook = join(repoRoot, "scripts", "snow-workflow-hook.mjs");
-  if (!existsSync(srcHook)) return;
-  const { snowHome } = resolveGlobalHomes();
-  const destDir = scope === "global" ? join(snowHome, "hooks") : join(projectDir, ".snow", "hooks");
-  const destFile = join(destDir, "snow-workflow-hook.mjs");
-  console.log("\n[hooks]");
-  if (dryRun) {
-    console.log(`  would install Snow hook: ${destFile}`);
-    return;
-  }
-  mkdirSync(destDir, { recursive: true });
-  cpSync(srcHook, destFile);
-  console.log(`  installed (snow): ${destFile}`);
-}
-
-export function syncCodexAgents(target, scope, projectDir, dryRun) {
-  if (target !== "all" && target !== "codex") return;
-  const srcDir = join(repoRoot, "templates", "codex-agents");
-  if (!existsSync(srcDir)) return;
-  const { codexHome } = resolveGlobalHomes();
-  const destDir = scope === "global" ? join(codexHome, "agents") : join(projectDir, ".codex", "agents");
-  const files = readdirSync(srcDir).filter((f) => f.endsWith(".toml")).sort();
-  console.log(`\n[codex-agents] -> ${destDir}`);
-  if (!dryRun) {
-    mkdirSync(destDir, { recursive: true });
-  }
-  for (const file of files) {
-    const dest = join(destDir, file);
-    if (dryRun) {
-      console.log(`  would install: ${file}`);
-      continue;
-    }
-    cpSync(join(srcDir, file), dest);
-    console.log(`  installed (codex): ${file}`);
-  }
-}
-
 export function syncRules(target, scope, projectDir, dryRun) {
   const tplPath = join(repoRoot, "templates", "GLOBAL_RULES.md");
   if (!existsSync(tplPath)) return;
@@ -265,28 +200,48 @@ export function syncRules(target, scope, projectDir, dryRun) {
     writeFileSync(entry.file, next, "utf8");
     console.log(`  updated (${entry.name}): ${entry.file}`);
   }
+}
 
+export function resolveLockPath(scope, projectDir) {
   if (scope === "project") {
-    const guideTpl = join(repoRoot, "templates", "PROJECT_GUIDE.md");
-    const guideDest = join(projectDir, ".agents", "rules", "project-guide.md");
-    if (existsSync(guideTpl) && !existsSync(guideDest)) {
-      if (dryRun) {
-        console.log(`  would scaffold project guide: ${guideDest}`);
-      } else {
-        mkdirSync(dirname(guideDest), { recursive: true });
-        cpSync(guideTpl, guideDest);
-        console.log(`  scaffolded (project-guide): ${guideDest}`);
-      }
-    }
+    return join(projectDir, ".agents", ".devloop-lock.json");
   }
+  const base = process.env.GEMINI_CONFIG_DIR ? resolve(process.env.GEMINI_CONFIG_DIR) : join(homedir(), ".gemini", "config");
+  return join(base, ".devloop-lock.json");
+}
+
+function readPackageVersion() {
+  try {
+    return JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version || "0.3.0";
+  } catch {
+    return "0.3.0";
+  }
+}
+
+function writeLockFile(opts, selectedSkills, effectiveMode) {
+  const lockPath = resolveLockPath(opts.scope, opts.projectDir);
+  mkdirSync(dirname(lockPath), { recursive: true });
+  const payload = {
+    package: "devloop-skills",
+    version: readPackageVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    scope: opts.scope,
+    target: opts.target,
+    mode: effectiveMode,
+    skills: selectedSkills,
+    withRules: Boolean(opts.withRules),
+    withHooks: Boolean(opts.withHooks),
+    withAgents: Boolean(opts.withAgents),
+    updatedAt: new Date().toISOString(),
+  };
+  writeFileSync(lockPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
 }
 
 export function syncSkills(opts) {
   const effectiveMode = resolveEffectiveMode(opts.mode);
   const available = listAvailableSkills();
-  const selected = opts.skills
-    ? available.filter((id) => opts.skills.has(id))
-    : available;
+  const selected = opts.skills ? available.filter((id) => opts.skills.has(id)) : available;
 
   if (opts.skills) {
     for (const req of opts.skills) {
@@ -297,7 +252,7 @@ export function syncSkills(opts) {
   }
 
   const targets = resolveTargetDirs(opts.target, opts.scope, opts.projectDir);
-  console.log(`Platform: ${process.platform} (${process.arch}) | Mode: ${effectiveMode}`);
+  console.log(`Platform: ${process.platform} (${process.arch}) | Scope: ${opts.scope} | Mode: ${effectiveMode}`);
 
   for (const t of targets) {
     if (!opts.dryRun) {
@@ -320,11 +275,42 @@ export function syncSkills(opts) {
   if (opts.withRules) {
     syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
   }
-  if (opts.withHooks) {
-    syncHooks(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+
+  for (const adapter of selectAdapters(opts.target)) {
+    adapter.syncExtras({
+      scope: opts.scope,
+      projectDir: opts.projectDir,
+      withRules: opts.withRules,
+      withHooks: opts.withHooks,
+      withAgents: opts.withAgents,
+      dryRun: opts.dryRun,
+      repoRoot,
+    });
   }
-  if (opts.withAgents) {
-    syncCodexAgents(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+
+  if (!opts.dryRun) {
+    writeLockFile(opts, selected, effectiveMode);
+  }
+}
+
+export function uninstallSkills({ target = "all", scope = "project", projectDir = process.cwd(), dryRun = false }) {
+  const available = new Set(listAvailableSkills());
+  for (const t of resolveTargetDirs(target, scope, projectDir)) {
+    console.log(`\n[uninstall:${t.name}] ${t.dir}`);
+    for (const id of available) {
+      const dest = join(t.dir, id);
+      if (!existsSync(dest)) continue;
+      if (dryRun) {
+        console.log(`  would remove: ${id}`);
+      } else {
+        removeExisting(dest);
+        console.log(`  removed: ${id}`);
+      }
+    }
+  }
+  const lockPath = resolveLockPath(scope, projectDir);
+  if (existsSync(lockPath) && !dryRun) {
+    removeExisting(lockPath);
   }
 }
 

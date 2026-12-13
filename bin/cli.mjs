@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { selectAdapters } from "../scripts/adapters/index.mjs";
 import {
   listAvailableSkills,
   readSkillMeta,
   repoRoot,
-  resolveGlobalHomes,
+  resolveLockPath,
   resolveRuleFiles,
   resolveTargetDirs,
   syncSkills,
+  uninstallSkills,
 } from "../scripts/sync-skills.mjs";
 
 const PRESETS = {
   full: {
-    label: "Full suite (all 12 skills)",
+    label: "Full suite (all 13 skills)",
     skills: null,
   },
   minimal: {
@@ -55,9 +56,9 @@ function isRunningFromNpxCache() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-    return pkg.version || "0.2.0";
+    return pkg.version || "0.3.0";
   } catch {
-    return "0.2.0";
+    return "0.3.0";
   }
 }
 
@@ -71,8 +72,9 @@ Usage:
 
 Commands:
   install     Interactive guided installer (default)
+  uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
-  doctor      Inspect installed skills & closed-loop rules on this machine
+  doctor      Inspect installed skills, rules, lockfile, and native adapters
   validate    Validate skill frontmatter and documentation links
 
 Options:
@@ -84,7 +86,7 @@ Options:
   --project <path>                        Project directory when --scope project
   --with-rules / --no-rules               Inject closed-loop workflow rules (default: --with-rules)
   --with-hooks / --no-hooks               Install Snow App workflow hook script (default: --with-hooks)
-  --with-agents / --no-agents             Install Codex native .toml subagents (default: --with-agents)
+  --with-agents / --no-agents             Install Codex .toml & Snow subagent templates (default: --with-agents)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
   -v, --version                           Show version
@@ -187,51 +189,40 @@ function runList() {
   }
 }
 
-function findChromeDevToolsActivePort() {
-  const home = homedir();
-  const candidates =
-    process.platform === "win32"
-      ? [join(process.env.LOCALAPPDATA || join(home, "AppData", "Local"), "Google", "Chrome", "User Data", "DevToolsActivePort")]
-      : process.platform === "darwin"
-        ? [join(home, "Library", "Application Support", "Google", "Chrome", "DevToolsActivePort")]
-        : [join(home, ".config", "google-chrome", "DevToolsActivePort"), join(home, ".config", "chromium", "DevToolsActivePort")];
-  return candidates.find((p) => existsSync(p)) ?? null;
-}
-
-function runDoctor(scope, projectDir) {
+function runDoctor(target, scope, projectDir) {
   const skills = listAvailableSkills();
   console.log(`\nEnvironment Doctor | OS: ${process.platform} (${process.arch}) | Node: ${process.version} | Scope: ${scope}\n`);
-  for (const t of resolveTargetDirs("all", scope, projectDir)) {
+  for (const t of resolveTargetDirs(target, scope, projectDir)) {
     const installed = skills.filter((id) => existsSync(join(t.dir, id, "SKILL.md")));
     console.log(`[${t.name}] ${t.dir}`);
     console.log(`  Installed skills: ${installed.length}/${skills.length}`);
   }
   console.log("\n[Rules]");
-  for (const r of resolveRuleFiles("all", scope, projectDir)) {
+  for (const r of resolveRuleFiles(target, scope, projectDir)) {
     const hasFile = existsSync(r.file);
     const hasWorkflow =
       hasFile && readFileSync(r.file, "utf8").includes("basui-agent-skills:workflow:start");
     console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow rules active" : hasFile ? "file exists, no workflow block" : "not created"})`);
   }
-  const { snowHome, geminiConfigHome, codexHome } = resolveGlobalHomes();
-  const hookPath =
-    scope === "global"
-      ? join(snowHome, "hooks", "snow-workflow-hook.mjs")
-      : join(projectDir, ".snow", "hooks", "snow-workflow-hook.mjs");
-  const codexAgentsDir =
-    scope === "global" ? join(codexHome, "agents") : join(projectDir, ".codex", "agents");
-  const codexAgentNames = ["researcher.toml", "implementer.toml", "browser-verifier.toml", "reviewer.toml"];
-  const installedCodexAgents = codexAgentNames.filter((f) => existsSync(join(codexAgentsDir, f)));
-  const mcpConfigPath = join(geminiConfigHome, "mcp_config.json");
-  const hasChromeMcp =
-    existsSync(mcpConfigPath) && readFileSync(mcpConfigPath, "utf8").includes("chrome-devtools");
-  const activePort = findChromeDevToolsActivePort();
 
-  console.log("\n[Native Integrations]");
-  console.log(`  Snow workflow hook : ${existsSync(hookPath) ? `installed (${hookPath})` : "not installed (run install --with-hooks)"}`);
-  console.log(`  Codex .toml agents : ${installedCodexAgents.length}/${codexAgentNames.length} (${codexAgentsDir})`);
-  console.log(`  Antigravity MCP    : ${hasChromeMcp ? "chrome-devtools configured" : "chrome-devtools not found in mcp_config.json (see templates/mcp_config.recommended.json)"}`);
-  console.log(`  Chrome DevTools    : ${activePort ? `DevToolsActivePort active (${activePort})` : "not detected (enable chrome://inspect/#remote-debugging for --autoConnect)"}`);
+  const lockPath = resolveLockPath(scope, projectDir);
+  if (existsSync(lockPath)) {
+    try {
+      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+      console.log(`\n[Lockfile] ${lockPath} (v${lock.version}, updated ${lock.updatedAt})`);
+    } catch {
+      console.log(`\n[Lockfile] ${lockPath} (unreadable)`);
+    }
+  } else {
+    console.log(`\n[Lockfile] not found at ${lockPath}`);
+  }
+
+  console.log("\n[Native Adapters]");
+  for (const adapter of selectAdapters(target)) {
+    for (const line of adapter.inspect({ scope, projectDir })) {
+      console.log(`  ${line}`);
+    }
+  }
   console.log("");
 }
 
@@ -266,7 +257,7 @@ async function promptInteractive(opts) {
     if (!opts.explicitFlags.has("preset") && !opts.explicitFlags.has("skills")) {
       const ans = (
         await rl.question(
-          "3) Skill preset [1=full (12 skills, default), 2=minimal, 3=frontend+browser, 4=debug+fullstack]: ",
+          "3) Skill preset [1=full (13 skills, default), 2=minimal, 3=frontend+browser, 4=debug+fullstack]: ",
         )
       ).trim();
       const pMap = { "": "full", "1": "full", "2": "minimal", "3": "frontend", "4": "debug" };
@@ -313,11 +304,20 @@ async function main() {
     return;
   }
   if (opts.command === "doctor") {
-    runDoctor(opts.scope, opts.projectDir);
+    runDoctor(opts.target, opts.scope, opts.projectDir);
     return;
   }
   if (opts.command === "validate") {
     runValidate();
+    return;
+  }
+  if (opts.command === "uninstall") {
+    uninstallSkills({
+      target: opts.target,
+      scope: opts.scope,
+      projectDir: opts.projectDir,
+      dryRun: opts.dryRun,
+    });
     return;
   }
   if (opts.command !== "install") {
