@@ -17,4 +17,9 @@
 ### 3. Debug 闭环
 - 遇到报错、HTTP 4xx/5xx、白屏、卡顿或布局异常时，先按 `diagnosing-bugs` 复现问题并收窄层级；**确认根因前禁止盲目修改业务代码**。
 - 前端/浏览器/React/性能问题优先用 `browser-devtools-debugging` 与 `ui-verification` 采集真实 Console、Network、DOM 几何与 Trace 证据；确认根因后执行最小修复，并在同一复现路径完成复验与构建检查。
+
+### 4. 项目级沉淀与新 API 开发策略
+- **项目级优先**：进入新项目或未初始化项目（缺少 `.agents/rules/` 或 `AGENTS.md`）时，优先建议或执行项目级安装（`npx devloop-skills@latest install --scope project --yes`），把技能、规则与项目指南沉淀在仓库内。
+- **新 API 开发闭环**：先核对既有路由、契约、鉴权/租户边界与错误码规范 → 后端实现（事务/幂等/CAS）→ 同步契约/SDK/MCP 映射 → 前端强类型接线 → 真实接口与浏览器端到端验收。
+- **自动沉淀踩坑**：每次解决非显而易见的框架坑、环境坑或契约坑后，主动将「现象 → 根因 → 规避方式」追加到项目的 `.agents/rules/project-guide.md`（或 `decision-notes` / `AGENTS.md`），避免后续会话重复踩坑。
 <!-- basui-agent-skills:workflow:end -->

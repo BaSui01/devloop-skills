@@ -77,7 +77,7 @@ Commands:
 
 Options:
   --target <all|snow|antigravity|codex>   Target agent(s) (default: all)
-  --scope <global|project>                Install scope (default: global)
+  --scope <project|global>                Install scope (default: project)
   --mode <auto|copy|symlink|junction>     Sync mode (auto uses copy inside npx cache, junction on Win, symlink on Mac/Linux)
   --preset <full|minimal|frontend|debug>  Skill bundle preset (default: full)
   --skills <a,b,c>                        Explicit comma-separated skill list
@@ -102,7 +102,7 @@ function parseCliArgs(argv) {
   const opts = {
     command,
     target: "all",
-    scope: "global",
+    scope: "project",
     mode: isRunningFromNpxCache() ? "copy" : "auto",
     preset: "full",
     skills: null,
@@ -259,8 +259,8 @@ async function promptInteractive(opts) {
     }
 
     if (!opts.explicitFlags.has("scope")) {
-      const ans = (await rl.question("2) Install scope [1=global (default), 2=project]: ")).trim();
-      opts.scope = ans === "2" || ans.toLowerCase() === "project" ? "project" : "global";
+      const ans = (await rl.question("2) Install scope [1=project (recommended, default), 2=global]: ")).trim();
+      opts.scope = ans === "2" || ans.toLowerCase() === "global" ? "global" : "project";
     }
 
     if (!opts.explicitFlags.has("preset") && !opts.explicitFlags.has("skills")) {

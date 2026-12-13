@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -106,6 +106,22 @@ test("project scope installs .snow, .agents/skills, AGENTS.md, and .agents/rules
     assert.ok(existsSync(join(project, ".codex", "agents", "implementer.toml")));
     assert.ok(existsSync(join(project, "AGENTS.md")));
     assert.ok(existsSync(join(project, ".agents", "rules", "devloop-workflow.md")));
+
+    const guidePath = join(project, ".agents", "rules", "project-guide.md");
+    assert.ok(existsSync(guidePath));
+    writeFileSync(guidePath, "# Custom Pitfalls\n- keep me\n", "utf8");
+    syncSkills({
+      target: "all",
+      scope: "project",
+      mode: "copy",
+      projectDir: project,
+      skills: new Set(["grilling", "plan-execute"]),
+      withRules: true,
+      withHooks: true,
+      withAgents: true,
+      dryRun: false,
+    });
+    assert.equal(readFileSync(guidePath, "utf8"), "# Custom Pitfalls\n- keep me\n");
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

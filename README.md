@@ -76,11 +76,14 @@ npx devloop-skills@latest install
 # Or run directly from GitHub
 npx github:BaSui01/devloop-skills
 
-# Non-interactive full install + closed-loop workflow rules
+# Non-interactive full install into current project (recommended default) + rules + pitfalls guide
+npx devloop-skills@latest install --yes
+
+# Or install globally across Snow App, Antigravity, and Codex
 npx devloop-skills@latest install --target all --scope global --with-rules --yes
 
 # Inspect local installation & rules
-npx devloop-skills@latest doctor
+npx devloop-skills@latest doctor --scope global
 ```
 
 ### Snow App

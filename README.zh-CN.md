@@ -76,11 +76,14 @@ npx devloop-skills@latest install
 # 或直接从 GitHub 运行（无需先发 npm）
 npx github:BaSui01/devloop-skills
 
-# 静默一键安装全部技能并注入开发/Debug 闭环规则
+# 静默一键安装到当前项目（推荐默认，含规则与项目避坑指南模板）
+npx devloop-skills@latest install --yes
+
+# 或全局安装到 Snow App / Antigravity / Codex
 npx devloop-skills@latest install --target all --scope global --with-rules --yes
 
 # 检查本机三端安装与规则状态
-npx devloop-skills@latest doctor
+npx devloop-skills@latest doctor --scope global
 ```
 
 ### Snow App

@@ -265,6 +265,20 @@ export function syncRules(target, scope, projectDir, dryRun) {
     writeFileSync(entry.file, next, "utf8");
     console.log(`  updated (${entry.name}): ${entry.file}`);
   }
+
+  if (scope === "project") {
+    const guideTpl = join(repoRoot, "templates", "PROJECT_GUIDE.md");
+    const guideDest = join(projectDir, ".agents", "rules", "project-guide.md");
+    if (existsSync(guideTpl) && !existsSync(guideDest)) {
+      if (dryRun) {
+        console.log(`  would scaffold project guide: ${guideDest}`);
+      } else {
+        mkdirSync(dirname(guideDest), { recursive: true });
+        cpSync(guideTpl, guideDest);
+        console.log(`  scaffolded (project-guide): ${guideDest}`);
+      }
+    }
+  }
 }
 
 export function syncSkills(opts) {
