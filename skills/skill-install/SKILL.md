@@ -1,6 +1,6 @@
 ---
 name: skill-install
-description: Use only when a Skill is the target: the user gives a Skill repository link or asks to install, update, inspect or uninstall a Skill. Verifies the source and its scripts, shows the install scope and impact, installs with config-manage, then reads the result back. Never installs silently and never installs unreviewed scripts. Not for npm or system packages, and not for business code.
+description: Use only when the user gives a Skill repository link or asks to install, update, inspect or uninstall a Skill. Verifies the source and its scripts, shows the install scope and impact, installs with config-manage, then reads the result back. Never installs silently and never installs unreviewed scripts. Not for npm or system packages, and not for business code.
 ---
 
 # Skill Install

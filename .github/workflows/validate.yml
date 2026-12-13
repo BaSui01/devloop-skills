@@ -25,6 +25,6 @@ jobs:
       - name: Verify decision notes
         run: node scripts/verify-notes.mjs
       - name: Run CLI & cross-OS sync tests
-        run: node --test tests/cli.test.mjs
+        run: npm test
       - name: Check npm tarball
         run: npm pack --dry-run

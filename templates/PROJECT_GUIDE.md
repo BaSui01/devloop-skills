@@ -1,22 +1,15 @@
-# 项目开发指南与避坑清单（Project Guide & Pitfalls）
+# Team additions to the generated project guide
 
-> 本文件由 `devloop-skills` 初始化，用于沉淀**当前项目专属**的真实入口、新 API 开发策略与高频踩坑记录。Agent 在本项目开发或排错前应优先读取本文件；已存在的本文件不会被同步脚本覆盖。
+DevLoop creates .agents/rules/project-guide.md from project sources. Copy relevant sections below outside its managed block to retain decisions that cannot be inferred from code. A fully handwritten guide stays untouched.
 
-## 1. 架构与真实入口
+## Product and ownership
 
-- **技术栈与端口**：`<填写后端语言/框架、前端框架、本地端口、数据库/缓存>`
-- **核心目录与边界**：`<填写模块划分、禁止跨层直接引用的边界>`
-- **必用项目封装与禁用原语**（参考 `new-api` 模式）：`<例如：JSON 必须走 common.Marshal、多语言必须跑 i18n:sync、独立子模块需单独校验 build>`
-- **常用验证与独立模块门禁**：`<填写全量与子模块 build / lint / test / e2e 命令>`
+Document approved business rules, data boundaries, critical flows and their owners. Cite tests or implemented decision notes. Treat the generated business-domain.md as a list of leads to verify.
 
-## 2. 新 API / 接口开发策略（Contract-First 闭环）
+## Current references
 
-1. **先核对既有契约与同类实现**：沿真实路由 → Transport → Application/Domain → Persistence 检查权限、事务、幂等与错误码约定，不凭记忆写新接口。
-2. **后端落地**：保持 Transport 轻薄，参数校验集中在边界；多步写操作进事务，并发敏感状态使用 CAS/乐观锁；同步更新 OpenAPI/契约与相关 MCP/SDK 映射。
-3. **前端接线**：严格复用共享 DTO 类型与统一请求客户端，保留用户未保存草稿并显式展示可恢复错误，禁止伪成功或吞错。
-4. **实机闭环验收**：用 `xh`/测试验证真实状态码与失败边界，前端改动用 `ui-verification` + `browser-devtools-debugging` 验证真实渲染、Console 与 Network。
+Name the preferred module, its stable public entry points, shared client and design references. Link to a maintained screen and record conventions that differ from older implementations.
 
-## 3. 高频踩坑与避坑清单（Pitfalls & Traps）
+## Verification and pitfalls
 
-<!-- 每次定位并解决一个非显而易见的坑后，按「现象 → 根因 → 规避方式」追加一条 -->
-- **[示例] 占位条目**：现象 → 根因 → 正确做法。
+Record required environment setup, known-good commands, manual runtime checks and the behavior each one proves. For recurring defects capture the symptom, cause and prevention in one entry.

@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const mode = process.argv[2] ?? "";
@@ -70,7 +70,9 @@ const guard = () => {
   }
 
   if (!WRITE_TOOLS.has(toolName)) pass();
-  if (argsText.includes(".snow/") || argsText.includes(".snow\\\\")) pass();
+  const raw = String(context.args?.path ?? context.args?.filePath ?? "").replace(/\\/g, "/");
+  const path = relative(cwd, resolve(cwd, raw)).replace(/\\/g, "/");
+  if (/^\.snow\/(?:bugs\/|workflow-state\.json$)/.test(path) && !path.split("/").includes("..")) pass();
 
   const statePath = join(cwd, ".snow", "workflow-state.json");
   if (!existsSync(statePath)) pass();
@@ -95,41 +97,49 @@ const guard = () => {
   pass();
 };
 
+// This hook checks the receipt's shape. A parent still verifies the diff and the actual command.
 const evidence = () => {
-  const agentId = String(context.agentId ?? "");
-  const summary = String(context.summary ?? "");
-  if (!summary.trim()) pass();
-
-  const isImplementer = /implement/i.test(agentId);
-  if (!isImplementer) pass();
-
-  const hasPath =
-    /\b[\w./-]+\.(?:ts|tsx|js|mjs|cjs|rs|py|go|java|kt|md|json|ya?ml|toml)\b/.test(
-      summary,
-    );
-  const hasGate =
-    /\b(gate|lint|typecheck|build|tests?|passed|failed|exit\s*code|verified|verification)\b|退出码|退出结果|构建|类型检查|测试|诊断/i.test(
-      summary,
-    );
-  const hasAcceptance = /acceptance|evidence|证据/i.test(summary);
-
-  if (!hasPath || !hasGate || !hasAcceptance) {
-    abort(
-      "Workflow acceptance: the implementation sub-agent returned without evidence. Report the changed file paths, the batch gate output and each acceptance item actually verified. Do not restate that the work is done.",
-    );
+  if (!/implement|(?:back|front)end(?:-developer)?/i.test(String(context.agentId ?? ""))) pass();
+  const summary = typeof context.summary === "object" ? JSON.stringify(context.summary) : String(context.summary ?? "").trim();
+  if (context.satisfied === false) abort("Workflow acceptance: host reported unmet criteria.");
+  if (summary.startsWith("{")) {
+    let receipt;
+    try {
+      receipt = JSON.parse(summary);
+    } catch {
+      abort("Workflow acceptance: malformed receipt.");
+    }
+    const filled = (value) => typeof value === "string" && value.trim().length > 0;
+    const all = (values, predicate) => Array.isArray(values) && values.length > 0 && values.every(predicate);
+    const { files, gates, acceptance, status } = receipt;
+    const required = Array.isArray(context.acceptance) ? context.acceptance : [];
+    if (status !== "passed" ||
+        !all(files, (file) => filled(file) && !/^(?:[a-z]:|[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/i.test(file)) ||
+        !all(gates, (gate) => filled(gate?.command) && gate.exitCode === 0) ||
+        !all(acceptance, (item) => filled(item?.id) && item.verified === true && filled(item.evidence)) ||
+        required.some((item) => item?.satisfied === false || !acceptance.some(({ id }) => id === (item?.id ?? item)))) {
+      abort("Workflow acceptance: missing files, unsuccessful checks, or unverified criteria.");
+    }
+    pass();
   }
-
+  const hasPath = /(?:^|[\s`"'(])(?:[\p{L}\d_.@+-]+[\\/])*[\p{L}\d_@+-]+\.[\w.-]+(?=$|[\s`"':,;)。])/mu.test(summary);
+  const hasGate = /(?:exit(?:\s*code)?|退出码)\s*[:=：]?\s*0\b|\b(?:tests?|build|lint|typecheck|check|gate)\b[^\n]{0,80}\b(?:passed|ok|success)\b|(?:测试|检查|构建)通过/i.test(summary);
+  const hasEvidence = /(?:acceptance|evidence|证据|验收)\s*[:：=-]?\s*[^\s:：=-].{2,}/i.test(summary);
+  const failed = /\b(?:failed|failing|unverified|blocked|skipped|incomplete|no evidence|not (?:passed|verified|run|tested))\b|失败|未验证|未通过|未执行|无证据|(?:exit(?:\s*code)?|退出码)\s*[:=：]?\s*-?[1-9]\d*/i.test(summary);
+  if (failed || !hasPath || !hasGate || !hasEvidence || context.acceptance?.length) {
+    abort("Workflow acceptance: incomplete or failed. Report changed paths, the command and exit code 0, and concrete evidence per acceptance item. Diagnose failures before resubmitting.");
+  }
   pass();
 };
 
 const SYMPTOM_CONTEXT =
   "[Workflow] Failure-shaped request. Load diagnosing-bugs and follow it: reproduce first, confirm the root cause with evidence, then fix. Never edit source to see whether it helps. Write .snow/workflow-state.json and the bug note before changing code.";
 const CHANGE_CONTEXT =
-  "[Workflow] Change-shaped request. If any decision is still open, load grilling and stop at the answer; if the plan is converged, load plan-execute with a frozen batch table. Never interview and edit in the same turn.";
+  "[Workflow] Load autonomous-development. Read .agents/rules/project-guide.md, locate the current implementation and design references, resolve facts from source, and execute with verified gates. Ask only about unresolved decisions.";
 const SYMPTOM_PATTERN =
-  /报错|异常|崩溃|闪退|白屏|黑屏|卡死|卡顿|很慢|变慢|失效|不生效|回归|堆栈|失败|打不开|没反应|卡住|转圈|超时|\b[45]\d\d\b|error|exception|crash|blank|white\s*screen|hang|slow|regression|flaky|stack\s*trace|timeout/i;
+  /报错|异常|崩溃|闪退|白屏|黑屏|卡死|卡顿|很慢|变慢|失效|不生效|回归|堆栈|失败|打不开|没反应|卡住|转圈|超时|\b(?:[45]\d\d|errors?|exceptions?|crash(?:ed|es)?|blank|white\s*screen|hang(?:s|ing)?|slow|regression|flaky|stack\s*trace|timeouts?)\b/i;
 const CHANGE_PATTERN =
-  /加一个|新增功能|实现一个|实现这个|开发一个|改造|重构|设计一下|要不要|implement|\badd\b|refactor|redesign/i;
+  /加一个|新增|做(?:一)?个|做一下|实现|开发|改造|重构|设计一下|项目风格|搭建|\b(?:implement|create|build|changes?|add|refactor|redesign)\b/i;
 
 const classify = () => {
   const message = String(context.message ?? "");

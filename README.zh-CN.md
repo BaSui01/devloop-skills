@@ -2,11 +2,11 @@
 
 ![DevLoop Skills](assets/banner.svg)
 
-**面向 [Snow App](https://github.com/MayDay-wpf/snow-app)、Antigravity 与 Codex 三端原生支持的可组合 Agent 技能集。**
+**跨 Agent 的自主开发框架，支持 Snow App、Antigravity 与 Codex。**
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-13-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-19-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -16,29 +16,53 @@
 
 ---
 
-多数 Agent 失败不是模型能力问题，而是三件事：没对齐、没验证、没上下文。这些技能分别处理：先把决策问清，再按批次小步实现，出错先定位根因，会话结束留下交接。
+DevLoop 从源码提取项目知识，给不同 Agent 提供相同的业务入口、设计参考和开发约定。你可以在原来使用的宿主里开发，也可以指定本机 Agent 和验收命令，让 CLI 调度一次有预算的开发任务。
 
-## 工作流
+## 快速开始
 
-![工作流](assets/flow.svg)
+在要开发的仓库根目录运行，要求 Node.js 18 或更新版本。
 
-三条完整配方与每一步可直接照抄的提示词见 [WORKFLOW.md](WORKFLOW.md)。
+```bash
+npx devloop-skills@latest init
+npx devloop-skills@latest design
+npx devloop-skills@latest verify
+```
 
-| 阶段 | 技能 | 产出 |
-| --- | --- | --- |
-| 对齐 | `grilling` | 写代码之前，由你拍板每一条设计分支 |
-| 对齐并留档 | `grilling` + `decision-notes` | 同样的拷问，外加 `.agents/notes/` 方案稿与 `GLOSSARY.md` |
-| 记录 | `decision-notes` | 路径即状态的决策笔记，含被否方案与脚本校验 |
-| 实现 | `plan-execute` | 冻结批次、待办清单、每批门禁、结果记录 |
-| 修复 | `diagnosing-bugs` | 有证据的根因、最小修复、验证结果 |
-| 验证 UI | `ui-verification` | 前后几何数值、截图、console 与 network 干净 |
-| 下次继续 | `handoff` | 状态、决策、未决问题和下一步第一个动作 |
-| 改进 | `retro` | 按严重程度排序的环境改进建议 |
+`init` 默认安装到当前项目，写入适用于三端的技能、工作流、角色和项目知识。可传 `--target codex`、`--target snow` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。
+
+打开新会话，让 Agent 按项目原有风格新增一个列表。它应先定位同模块正在使用的页面、组件、权限边界和失败处理，再实现并验证。完整流程及三个宿主的启用步骤见 [WORKFLOW.md](WORKFLOW.md)。
+
+## 让 Agent 自主执行
+
+以下示例假设目标仓库已有相应模块和测试。将验收命令换成你项目实际使用的命令。
+
+```bash
+npx devloop-skills@latest run "按现有订单模块的写法补上退款筛选" --host codex --budget 3 --scope src --accept "复用订单模块客户端，清空筛选后回到第一页" -- npm test
+npx devloop-skills@latest task status
+```
+
+`run` 使用本机已登录的 `codex`、`agy` 或 `snow`，分别对应 `--host codex|antigravity|snow`。宿主保留本身的权限控制和模型计费。每次迭代由宿主编辑，CLI 执行你明确提供的检查。失败时将结果交还给宿主定位根因和修复。缺少必要决策或预算用尽时停下，保留现场。`--scope` 划分任务范围，文件权限由宿主控制。
+
+| 命令 | 用途 |
+| --- | --- |
+| `analyze`、`refresh` | 从清单、目录、代码和测试提取事实，根据内容变化更新索引和受管文档 |
+| `design` | 同步索引并列出主题变量、组件和参考页面，运行时效果由浏览器验收 |
+| `verify` | 只读校验项目知识，缺失或过期时退出码为 1 |
+| `doctor` | 查看各端安装情况，区分已复制的模板与尚未验证的启用状态 |
+| `task --help` | 查看队列、角色简报、恢复、失败诊断、证据与完成操作 |
+| `run --resume --host snow -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
+| `validate` | 校验技能和文档结构 |
 
 ## 技能
 
-| 技能 | 触发场景 | 做什么 |
+| 技能 | 职责 | 输出 |
 | --- | --- | --- |
+| [project-understanding](skills/project-understanding/SKILL.md) | 项目理解 | 入口、调用链和模块关系 |
+| [project-conventions](skills/project-conventions/SKILL.md) | 工程约定 | 同类实现、共享封装和项目检查 |
+| [design-system](skills/design-system/SKILL.md) | 设计一致性 | 参考页面、组件、主题与交互状态 |
+| [business-understanding](skills/business-understanding/SKILL.md) | 业务理解 | 权限、状态和契约证据 |
+| [context-management](skills/context-management/SKILL.md) | 上下文管理 | 增量更新和失效核对 |
+| [autonomous-development](skills/autonomous-development/SKILL.md) | 自主执行 | 有预算的任务和验收记录 |
 | [`grilling`](skills/grilling/SKILL.md) | 「grill 我」「压测这个方案」 | 按设计树逐轮提问，一次问完已解锁的问题，每题附推荐答案 |
 | [`decision-notes`](skills/decision-notes/SKILL.md) | 非平凡决策、被取代的选择、缺陷复盘 | `.agents/notes/<lifecycle>/<class>/` 笔记、被否方案、`verify-notes` 校验 |
 | [`plan-execute`](skills/plan-execute/SKILL.md) | 「开始执行这个计划」「重构这个模块」 | 冻结批次、跟踪待办、每批门禁 |
@@ -52,18 +76,6 @@
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配三端原生子代理） |
-
-## 推荐组合
-
-不要默认全装，八个技能的 description 会在技能列表里互相竞争。
-
-| 组合 | 技能 | 适用 |
-| --- | --- | --- |
-| 最小 | `grilling`、`plan-execute` | 大多数功能开发 |
-| 调试 | `grilling`、`plan-execute`、`diagnosing-bugs` | 需要同时查 bug |
-| 重文档 | `grilling`、`decision-notes`、`plan-execute`、`retro` | 设计决策必须留档 |
-| 前端 | `plan-execute`、`ui-verification`、`diagnosing-bugs` | 像素、布局或响应式改动 |
-| 完整 | 全部八个 | 想要完整闭环，接受额外描述 |
 
 ## 安装
 
@@ -117,75 +129,6 @@ node scripts/sync-skills.mjs --target all --scope global --mode auto
 - **macOS / Linux**：`~/.snow/skills`、`~/.gemini/config/skills`、`~/.codex/skills`（默认 `symlink`，支持 `SNOW_HOME`、`GEMINI_CONFIG_DIR`、`CODEX_HOME` 环境变量覆盖）。
 - **项目级安装**：传入 `--scope project` 同步至 `<project>/.snow/skills/<name>` 与 `<project>/.agents/skills/<name>`。每个技能均内置 Codex 原生 `agents/openai.yaml`，仓库根目录提供 Antigravity `plugin.json`。
 
-## 兼容性
+## 贡献和发布
 
-Snow App 只解析以下 frontmatter 字段：
-
-```yaml
----
-name: skill-name
-description: When to use it and what it produces.
-enable: true
-allowed-tools:
-  - filesystem-read
----
-```
-
-`disable-model-invocation` 和 `agents/openai.yaml` 属于其他 Agent，Snow App 会忽略。需要「仅显式触发」的技能，只能在 description 里写清触发条件。技能正文使用 Snow App 的工具名（`skills-skill-execute`、`user-interaction-askUserQuestion`、`todo-todo-manage`、`memory-search`、`memory-save`）；换到其他 Agent 时，映射到对应工具即可。
-
-## 校验
-
-CI 在每次 push 和 PR 时运行 `scripts/validate-skills.mjs`，检查：
-
-- 每个 `skills/*/SKILL.md` 的 frontmatter 闭合，且包含 `name` 与 `description`；
-- `name` 与目录名一致；
-- description 足够长、能作为触发条件，且不超过 600 字符；
-- 每个技能都被 `README.md` 链接，存在 `README.zh-CN.md` 时也必须链接；
-- 没有混入绝对路径或明显的凭据。
-
-本地运行：
-
-```bash
-node scripts/validate-skills.mjs
-```
-
-## 版本
-
-版本遵循 Semantic Versioning。Tag 标记可安装状态；Snow App 的 GitHub 安装会固定 commit SHA，因此升级后需要重新安装。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
-
-## 仓库结构
-
-```text
-devloop-skills/
-├── .github/
-│   ├── ISSUE_TEMPLATE/
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── workflows/
-│       ├── release.yml
-│       └── validate.yml
-├── assets/
-│   ├── banner.svg
-│   └── flow.svg
-├── scripts/
-│   └── validate-skills.mjs
-├── skills/
-│   └── <skill-name>/
-│       └── SKILL.md
-├── templates/
-│   └── skill/
-│       └── SKILL.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── LICENSE
-├── README.md
-├── README.zh-CN.md
-└── WORKFLOW.md
-```
-
-## 贡献
-
-欢迎提 Issue 和 PR。先读 [CONTRIBUTING.md](CONTRIBUTING.md)：技能必须保持单一职责、通用、英文，且不包含本机路径或密钥。
-
-## 许可证
-
-[MIT](LICENSE)
+技能正文采用英语。新增技能时同步维护两份 README、Codex 元数据与正反例。运行 `npm test` 和 `npm run release:check`。更多信息见 [贡献指南](CONTRIBUTING.md)、[更新记录](CHANGELOG.md) 和 [MIT 许可证](LICENSE)。

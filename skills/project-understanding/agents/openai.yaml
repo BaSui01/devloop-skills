@@ -1,0 +1,6 @@
+interface:
+  display_name: "Project Understanding"
+  short_description: "Trace project boundaries, entry points and checks"
+  default_prompt: "Use $project-understanding to trace the change through live entry points and tests."
+policy:
+  allow_implicit_invocation: true

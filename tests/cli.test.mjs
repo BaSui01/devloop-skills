@@ -16,9 +16,10 @@ function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-test("listAvailableSkills returns all 13 skills", () => {
+test("listAvailableSkills includes the autonomous framework", () => {
   const skills = listAvailableSkills();
-  assert.equal(skills.length, 13);
+  for (const id of ["autonomous-development", "project-understanding", "project-conventions",
+    "business-understanding", "design-system", "context-management"]) assert.ok(skills.includes(id), id);
   assert.ok(skills.includes("modern-web-guidance"));
   assert.ok(skills.includes("react-typescript-engineering"));
   assert.ok(skills.includes("browser-devtools-debugging"));

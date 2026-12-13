@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 export function resolveGeminiHomes() {
   const home = homedir();
@@ -53,28 +53,24 @@ export const antigravityAdapter = {
     ];
   },
 
-  syncExtras({ scope, projectDir, withRules, dryRun, repoRoot }) {
-    if (scope !== "project" || !withRules) return;
-    const guideTpl = join(repoRoot, "templates", "PROJECT_GUIDE.md");
-    const guideDest = join(projectDir, ".agents", "rules", "project-guide.md");
-    if (existsSync(guideTpl) && !existsSync(guideDest)) {
-      if (dryRun) {
-        console.log(`  would scaffold project guide: ${guideDest}`);
-      } else {
-        mkdirSync(dirname(guideDest), { recursive: true });
-        cpSync(guideTpl, guideDest);
-        console.log(`  scaffolded (project-guide): ${guideDest}`);
-      }
-    }
+  extraFiles({ scope, projectDir, withAgents, repoRoot }) {
+    if (!withAgents) return [];
+    const root = scope === "project" ? join(projectDir, ".agents") : resolveGeminiHomes().geminiConfigHome;
+    const src = join(repoRoot, "templates", "subagents");
+    return readdirSync(src).filter((f) => f.endsWith(".md")).sort().map((f) => ({
+      src: join(src, f), dest: join(root, "devloop-roles", f),
+    }));
   },
 
-  inspect() {
+  inspect({ scope, projectDir }) {
     const { geminiConfigHome } = resolveGeminiHomes();
+    const roles = join(scope === "project" ? join(projectDir, ".agents") : geminiConfigHome, "devloop-roles");
     const mcpConfigPath = join(geminiConfigHome, "mcp_config.json");
     const hasChromeMcp =
       existsSync(mcpConfigPath) && readFileSync(mcpConfigPath, "utf8").includes("chrome-devtools");
     const activePort = findChromeDevToolsActivePort();
     return [
+      `Antigravity roles  : ${existsSync(join(roles, "researcher.md")) ? "briefs installed, host registration unverified" : "briefs missing"}`,
       `Antigravity MCP    : ${hasChromeMcp ? "chrome-devtools configured" : "chrome-devtools not found in mcp_config.json (see templates/mcp_config.recommended.json)"}`,
       `Chrome DevTools    : ${activePort ? `DevToolsActivePort active (${activePort})` : "not detected (enable chrome://inspect/#remote-debugging for --autoConnect)"}`,
     ];

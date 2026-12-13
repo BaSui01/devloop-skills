@@ -4,10 +4,12 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { analyzeProject, inspectContext } from "../scripts/context.mjs";
 import { selectAdapters } from "../scripts/adapters/index.mjs";
 import {
   listAvailableSkills,
   readSkillMeta,
+  readPackageVersion,
   repoRoot,
   resolveLockPath,
   resolveRuleFiles,
@@ -18,7 +20,7 @@ import {
 
 const PRESETS = {
   full: {
-    label: "Full suite (all 13 skills)",
+    label: "Full framework",
     skills: null,
   },
   minimal: {
@@ -28,6 +30,9 @@ const PRESETS = {
   frontend: {
     label: "Frontend & Browser (React 19, TS, Modern Web, UI Verification, DevTools)",
     skills: [
+      "project-understanding",
+      "project-conventions",
+      "design-system",
       "plan-execute",
       "modern-web-guidance",
       "react-typescript-engineering",
@@ -53,25 +58,23 @@ function isRunningFromNpxCache() {
   return normalized.includes("/_npx/") || normalized.includes("/npm-cache/");
 }
 
-function readPackageVersion() {
-  try {
-    const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-    return pkg.version || "0.3.0";
-  } catch {
-    return "0.3.0";
-  }
-}
-
 function printHelp() {
   console.log(`devloop-skills v${readPackageVersion()}
 
-Cross-agent & cross-OS onboarding CLI for Snow App, Antigravity, and Codex.
+Autonomous development framework for Snow App, Antigravity, and Codex.
 
 Usage:
   npx devloop-skills [command] [options]
 
 Commands:
+  init        Install project rules, roles and skills and analyze the repository
   install     Interactive guided installer (default)
+  analyze     Index project structure, conventions, domain and interfaces
+  design      Refresh the index and show design tokens and reference components
+  refresh     Reconcile changed sources with managed project documents
+  verify      Check context freshness and managed reports without writing
+  task        Start, dispatch, check, resume or complete work (task --help)
+  run         Drive a host with an explicit check and retry budget (run --help)
   uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
   doctor      Inspect installed skills, rules, lockfile, and native adapters
@@ -89,6 +92,7 @@ Options:
   --with-agents / --no-agents             Install Codex .toml & Snow subagent templates (default: --with-agents)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
+  --json                                  Machine-readable analyze/design/refresh/verify output
   -v, --version                           Show version
   -h, --help                              Show help
 `);
@@ -162,6 +166,8 @@ function parseCliArgs(argv) {
       opts.explicitFlags.add("withAgents");
     } else if (a === "--yes" || a === "-y") {
       opts.yes = true;
+    } else if (a === "--json") {
+      opts.json = true;
     } else if (a === "--dry-run") {
       opts.dryRun = true;
     } else if (a === "-v" || a === "--version") {
@@ -202,7 +208,7 @@ function runDoctor(target, scope, projectDir) {
     const hasFile = existsSync(r.file);
     const hasWorkflow =
       hasFile && readFileSync(r.file, "utf8").includes("basui-agent-skills:workflow:start");
-    console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow rules active" : hasFile ? "file exists, no workflow block" : "not created"})`);
+    console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow block present" : hasFile ? "file exists, no workflow block" : "not created"})`);
   }
 
   const lockPath = resolveLockPath(scope, projectDir);
@@ -219,9 +225,17 @@ function runDoctor(target, scope, projectDir) {
 
   console.log("\n[Native Adapters]");
   for (const adapter of selectAdapters(target)) {
-    for (const line of adapter.inspect({ scope, projectDir })) {
+    for (const line of adapter.inspect({ scope, projectDir, repoRoot })) {
       console.log(`  ${line}`);
     }
+  }
+  if (scope === "project") {
+    console.log("\n[Project knowledge]");
+    const report = inspectContext(projectDir);
+    console.log(report.ok ? "  Source fingerprints and reports verified" : "  Run devloop-skills refresh");
+    for (const issue of report.issues.slice(0, 8)) console.log("  " + issue);
+    const state = join(projectDir, ".agents", "state", "current-task.json");
+    if (existsSync(state)) console.log("  Task state found. Run devloop-skills task resume.");
   }
   console.log("");
 }
@@ -257,7 +271,7 @@ async function promptInteractive(opts) {
     if (!opts.explicitFlags.has("preset") && !opts.explicitFlags.has("skills")) {
       const ans = (
         await rl.question(
-          "3) Skill preset [1=full (13 skills, default), 2=minimal, 3=frontend+browser, 4=debug+fullstack]: ",
+          "3) Skill preset [1=full (all skills, default), 2=minimal, 3=frontend+browser, 4=debug+fullstack]: ",
         )
       ).trim();
       const pMap = { "": "full", "1": "full", "2": "minimal", "3": "frontend", "4": "debug" };
@@ -290,14 +304,44 @@ async function promptInteractive(opts) {
 function printNextSteps() {
   console.log(`
 Done! Quick-start prompts in Snow App / Antigravity / Codex:
-  - Feature loop : "Use grilling to settle requirements, then plan-execute in gated batches."
+  - Feature loop : "Use autonomous-development to follow existing patterns, implement and verify."
   - Debug loop   : "Use diagnosing-bugs + browser-devtools-debugging to find root cause before editing."
   - UI verify    : "Use ui-verification to measure layout geometry and verify console/network."
 `);
 }
 
 async function main() {
-  const opts = parseCliArgs(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (args[0] === "task") {
+    const { runTask, taskHelp } = await import("../scripts/tasks.mjs");
+    if (!args[1] || ["-h", "--help", "help"].includes(args[1])) return console.log(taskHelp);
+    return runTask(args.slice(1));
+  }
+  if (args[0] === "run") {
+    const { runAgent } = await import("../scripts/run.mjs");
+    return runAgent(args.slice(1));
+  }
+  const opts = parseCliArgs(args);
+  const knowledge = ["analyze", "design", "refresh", "verify"].includes(opts.command);
+  if (opts.json && !knowledge) throw new Error("Use --json with analyze, design, refresh, verify or task.");
+  if (opts.scope !== "project" && (knowledge || opts.command === "init")) {
+    throw new Error("Project commands require --scope project");
+  }
+  if (knowledge) {
+    const verify = opts.command === "verify";
+    const result = verify ? inspectContext(opts.projectDir)
+      : analyzeProject(opts.projectDir, { dryRun: opts.dryRun, designOnly: opts.command === "design" });
+    if (opts.json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(`${opts.command} | ${result.files} sources | ${result.changed.length} changed | ${result.ok === false ? "needs attention" : "OK"}`);
+      if (result.stack?.length) console.log("Stack:", result.stack.join(", "));
+      if (opts.command === "design") console.log(JSON.stringify(result.design, null, 2));
+      for (const file of result.planned ?? []) console.log(opts.dryRun ? "Would update" : "Updated", file);
+      for (const warning of [...(result.warnings ?? []), ...(result.issues ?? [])]) console.warn(warning);
+    }
+    if (result.ok === false) process.exitCode = 1;
+    return;
+  }
 
   if (opts.command === "list") {
     runList();
@@ -320,7 +364,8 @@ async function main() {
     });
     return;
   }
-  if (opts.command !== "install") {
+  if (opts.command === "init") opts.yes = true;
+  else if (opts.command !== "install") {
     console.error(`Unknown command: ${opts.command}`);
     printHelp();
     process.exit(1);

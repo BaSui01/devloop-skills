@@ -24,8 +24,8 @@ if (!changelog.includes(`## [${pkg.version}]`)) {
 const checks = [
   ["validate", [process.execPath, [join(repoRoot, "bin", "cli.mjs"), "validate"]]],
   ["verify-notes", [process.execPath, [join(repoRoot, "scripts", "verify-notes.mjs"), repoRoot]]],
-  ["tests", [process.execPath, ["--test", join(repoRoot, "tests", "cli.test.mjs")]]],
-  ["npm-pack", ["npm", ["pack", "--dry-run"]]],
+  ["tests", [process.execPath, ["--test"]]],
+  ["npm-pack", process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath, "pack", "--dry-run"]] : ["npm", ["pack", "--dry-run"]]],
 ];
 
 for (const [label, [cmd, args]] of checks) {

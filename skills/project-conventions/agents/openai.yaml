@@ -1,0 +1,6 @@
+interface:
+  display_name: "Project Conventions"
+  short_description: "Match implementation patterns to the owning module"
+  default_prompt: "Use $project-conventions to choose the maintained implementation pattern and checks."
+policy:
+  allow_implicit_invocation: true

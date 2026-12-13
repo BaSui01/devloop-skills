@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: Use when something is broken or slower than before: error, exception, stack trace, HTTP 4xx/5xx, blank page or white screen, crash, hang, timeout, flaky test, regression, "it worked yesterday", "so slow". Reproduce first, build a feedback loop, narrow the layer, confirm the root cause with evidence, then apply the smallest fix and re-verify. Not for new features or refactors.
+description: Use when something is broken or slower than before. Triggers include error, exception, stack trace, HTTP 4xx/5xx, blank page or white screen, crash, hang, timeout, flaky test, regression, "it worked yesterday", "so slow". Reproduce first, build a feedback loop, narrow the layer, confirm the root cause with evidence, then apply the smallest fix and re-verify. Not for new features or refactors.
 ---
 
 # Diagnosing Bugs
@@ -16,8 +16,9 @@ Goal: find the root cause before changing code. Guessing, retrying, swallowing e
 ## 1. Reproduce
 
 - Capture the real entry point, exact steps, environment, and expected versus actual behavior.
-- Write the reproduction into `.snow/bugs/<date>-<slug>.md` (entry point, steps, environment, expected versus actual, reproduction command). Keep it out of product docs.
-- Write `.snow/workflow-state.json` as `{"recipe":"debug","phase":"diagnose","rootCause":"unconfirmed","bugNote":"<path>"}`. The project write guard blocks source edits while `phase` is `diagnose` and `rootCause` is `unconfirmed`. Do not delete or rewrite the state to bypass the block; confirm the root cause instead.
+- In a Snow project with the debug guard, write the reproduction into `.snow/bugs/<date>-<slug>.md` (entry point, steps, environment, expected versus actual, reproduction command). Keep it out of product docs.
+- For that guard, write `.snow/workflow-state.json` as `{"recipe":"debug","phase":"diagnose","rootCause":"unconfirmed","bugNote":"<path>"}`. The project write guard blocks source edits while `phase` is `diagnose` and `rootCause` is `unconfirmed`. Do not delete or rewrite the state to bypass the block; confirm the root cause instead.
+- On other hosts, record reproduction, observed failure and hypotheses in the parent task tracker. Check relevant project pitfalls and active code before editing.
 - Read the actual error, stack and logs before theorising. Use the application's log surface and the current session's file-change view.
 - If it cannot be reproduced, say so and ask for the missing reproduction; do not invent a cause.
 
@@ -53,11 +54,11 @@ Check the contract at each hop with semantic tools and source reads. A UI bug an
 
 ## 6. Fix and verify
 
-- Before editing source, set `phase` to `fix` in `.snow/workflow-state.json` and record the confirmed root cause and its evidence paths in the bug note.
+- Record the confirmed cause and evidence first. With a Snow guard, update the bug note and set `phase` to `fix`. For a failed tracked check, the parent runs `devloop-skills task retry "confirmed cause"` before the next check within budget.
 - Fix the root cause with the smallest change that preserves existing contracts.
 - Verify with the same loop that reproduced the bug, plus diagnostics and the relevant build command. If native modules changed, rebuild them and restart the app before runtime verification.
-- Remove temporary logs. Write the root cause and its verification into `implemented/bug-fix/<YYYY-MM-DD>-<slug>.md` through `decision-notes`, then keep only a one-line pointer in memory (kind=pitfall) so it is not rediscovered later.
-- Mark the state `phase: done`, then delete `.snow/workflow-state.json`. A leftover diagnose state blocks the next session's edits.
+- Remove temporary logs. For a durable lesson, use `decision-notes` or record the symptom, cause and prevention outside managed sections in the project guide.
+- After successful verification, mark active Snow debug state `done` and remove that state file. Preserve unresolved diagnostic evidence across handoffs.
 
 ## Report
 

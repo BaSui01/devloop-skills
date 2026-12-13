@@ -21,8 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node bin/cli.mjs validate
-      - run: node --test tests/cli.test.mjs
+      - run: npm run release:check
 
   publish:
     needs: verify
@@ -33,11 +32,26 @@ jobs:
         with:
           node-version: 20
           registry-url: "https://registry.npmjs.org"
+      - name: Check release version
+        run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
+      - name: Check npm publishing configuration
+        id: config
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No repository npm token configured. Publish the attached package from a maintainer account."
+          fi
+      - name: Build release tarball
+        run: npm pack
       - name: Publish to npm
-        run: npm publish --provenance --access public
+        if: steps.config.outputs.publish == 'true'
+        run: npm publish devloop-skills-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" devloop-skills-*.tgz --verify-tag --generate-notes

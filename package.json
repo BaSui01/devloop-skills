@@ -1,7 +1,7 @@
 {
   "name": "devloop-skills",
-  "version": "0.3.0",
-  "description": "Cross-agent engineering, modern web, browser debugging, and closed-loop workflow skills with native support for Snow App, Antigravity, and Codex across Windows, macOS, and Linux.",
+  "version": "0.4.0",
+  "description": "Cross-agent autonomous development framework for Codex, Antigravity and Snow App with local project knowledge, design references and resumable verified tasks.",
   "type": "module",
   "bin": {
     "devloop-skills": "bin/cli.mjs"
@@ -15,13 +15,15 @@
     "README.md",
     "README.zh-CN.md",
     "WORKFLOW.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md",
+    "assets/"
   ],
   "scripts": {
     "validate": "node scripts/validate-skills.mjs",
     "sync": "node scripts/sync-skills.mjs --target all --scope project --mode auto",
     "sync:copy": "node scripts/sync-skills.mjs --target all --scope project --mode copy",
-    "test": "node --test tests/cli.test.mjs",
+    "test": "node --test",
     "release:check": "node scripts/release-check.mjs",
     "cli": "node bin/cli.mjs"
   },
@@ -35,7 +37,10 @@
     "typescript",
     "modern-web",
     "chrome-devtools",
-    "workflow"
+    "workflow",
+    "autonomous-development",
+    "design-system",
+    "project-context"
   ],
   "author": "BaSui01",
   "license": "MIT",

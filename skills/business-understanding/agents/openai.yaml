@@ -1,0 +1,6 @@
+interface:
+  display_name: "Business Understanding"
+  short_description: "Verify domain rules, transitions and permission boundaries"
+  default_prompt: "Use $business-understanding to map actors, state transitions and failure cases for this feature."
+policy:
+  allow_implicit_invocation: true

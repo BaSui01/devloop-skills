@@ -1,6 +1,6 @@
 ---
 name: ui-verification
-description: Use when a rendered interface looks wrong or must be proven correct: misalignment, overflow, spacing, color, typography, responsive breakpoints, z-index, flicker, layout shift, blank areas, or "it does not match the design". Captures a baseline, measures real geometry with getBoundingClientRect and getComputedStyle, checks console and network, applies the smallest CSS or component change, then re-measures and re-screenshots the same path. Not for backend logic or copy-only edits.
+description: Use when a rendered interface looks wrong or must be proven correct. Check misalignment, overflow, spacing, color, typography, responsive breakpoints, z-index, flicker, layout shift, blank areas, or "it does not match the design". Captures a baseline, measures real geometry with getBoundingClientRect and getComputedStyle, checks console and network, applies the smallest CSS or component change, then re-measures and re-screenshots the same path. Not for backend logic or copy-only edits.
 allowed-tools:
   - filesystem-read
   - filesystem-replace_edit
@@ -30,6 +30,8 @@ Goal: turn "looks wrong" into a measured difference, fix the layer that causes i
 - No browser, no running page and no design reference: say what is missing instead of guessing from a screenshot.
 
 ## 1. Baseline
+
+For new screens, use `design-system` to identify the active reference and intended differences. Capture the reference in place of a pre-existing target, then compare the implemented screen at matching viewports and states. A read-only verifier reports findings to the owner without applying fixes.
 
 - Record the URL, viewport size, device scale and the exact selector that shows the problem.
 - Take a screenshot before touching anything; keep the path.
@@ -89,7 +91,7 @@ Read the real stylesheet or component source before editing; do not add `!import
 - Re-measure the same selector with the same script and compare the numbers.
 - Re-screenshot at the same viewport and path; keep both screenshots and name them before/after.
 - Confirm console and network have no new error introduced by the change.
-- Check one adjacent breakpoint when the fix touches layout, not every breakpoint.
+- Check a narrow viewport when layout changes. Exercise affected themes and applicable keyboard, loading, empty, error and permission states.
 
 ## Stop conditions
 

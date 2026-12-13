@@ -2,7 +2,6 @@
 import {
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -16,6 +15,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { selectAdapters } from "./adapters/index.mjs";
+import { analyzeProject } from "./context.mjs";
+import { assertDestination, readOwnership, reconcile, writeLock } from "./managed-files.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = resolve(__dirname, "..");
@@ -134,17 +135,6 @@ export function readSkillMeta(id) {
   return { id, description: desc };
 }
 
-function removeExisting(dest) {
-  try {
-    const st = lstatSync(dest);
-    if (st.isSymbolicLink() || st.isFile() || st.isDirectory()) {
-      rmSync(dest, { recursive: true, force: true });
-    }
-  } catch {
-    // does not exist
-  }
-}
-
 export function resolveEffectiveMode(mode) {
   if (mode === "auto") {
     return isWindows ? "junction" : "symlink";
@@ -183,6 +173,7 @@ export function syncRules(target, scope, projectDir, dryRun) {
 
   console.log("\n[rules]");
   for (const entry of resolveRuleFiles(target, scope, projectDir)) {
+    assertDestination({ scope, projectDir }, entry.file);
     if (dryRun) {
       console.log(`  would update rules: ${entry.file}`);
       continue;
@@ -191,7 +182,7 @@ export function syncRules(target, scope, projectDir, dryRun) {
     const existing = existsSync(entry.file) ? readFileSync(entry.file, "utf8") : "";
     let next;
     if (markerRe.test(existing)) {
-      next = existing.replace(markerRe, block);
+      next = existing.replace(markerRe, () => block);
     } else if (existing.trim().length > 0) {
       next = `${existing.trimEnd()}\n\n${block}\n`;
     } else {
@@ -210,17 +201,36 @@ export function resolveLockPath(scope, projectDir) {
   return join(base, ".devloop-lock.json");
 }
 
-function readPackageVersion() {
-  try {
-    return JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version || "0.3.0";
-  } catch {
-    return "0.3.0";
-  }
+export function readPackageVersion() {
+  return JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
 }
 
-function writeLockFile(opts, selectedSkills, effectiveMode) {
+function inventory(opts, selected, mode) {
+  const items = [];
+  for (const { name, dir } of resolveTargetDirs(opts.target, opts.scope, opts.projectDir)) {
+    for (const id of selected) {
+      items.push({ src: join(skillsSourceDir, id), dest: join(dir, id), owners: name.split("+"), mode });
+    }
+  }
+  for (const adapter of selectAdapters(opts.target)) {
+    for (const file of adapter.extraFiles({ ...opts, repoRoot })) {
+      items.push({ ...file, owners: [adapter.id], mode: "copy" });
+    }
+  }
+  return items;
+}
+
+function readLock(opts) {
+  return readOwnership({ ...opts, repoRoot }, resolveLockPath(opts.scope, opts.projectDir), (old) => {
+    const selected = listAvailableSkills().filter((id) => old.skills.includes(id));
+    return inventory({
+      ...opts, target: old.target, withHooks: old.withHooks, withAgents: old.withAgents,
+    }, selected, old.mode);
+  });
+}
+
+function writeLockFile(opts, selectedSkills, effectiveMode, managed) {
   const lockPath = resolveLockPath(opts.scope, opts.projectDir);
-  mkdirSync(dirname(lockPath), { recursive: true });
   const payload = {
     package: "devloop-skills",
     version: readPackageVersion(),
@@ -230,12 +240,13 @@ function writeLockFile(opts, selectedSkills, effectiveMode) {
     target: opts.target,
     mode: effectiveMode,
     skills: selectedSkills,
+    managed,
     withRules: Boolean(opts.withRules),
     withHooks: Boolean(opts.withHooks),
     withAgents: Boolean(opts.withAgents),
     updatedAt: new Date().toISOString(),
   };
-  writeFileSync(lockPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  writeLock(lockPath, payload);
 }
 
 export function syncSkills(opts) {
@@ -251,67 +262,35 @@ export function syncSkills(opts) {
     }
   }
 
-  const targets = resolveTargetDirs(opts.target, opts.scope, opts.projectDir);
-  console.log(`Platform: ${process.platform} (${process.arch}) | Scope: ${opts.scope} | Mode: ${effectiveMode}`);
-
-  for (const t of targets) {
-    if (!opts.dryRun) {
-      mkdirSync(t.dir, { recursive: true });
-    }
-    console.log(`\n[${t.name}] -> ${t.dir}`);
-    for (const id of selected) {
-      const src = join(skillsSourceDir, id);
-      const dest = join(t.dir, id);
-      if (opts.dryRun) {
-        console.log(`  would ${effectiveMode}: ${id}`);
-        continue;
-      }
-      removeExisting(dest);
-      const applied = linkOrCopy(src, dest, effectiveMode);
-      console.log(`  synced (${applied}): ${id}`);
-    }
-  }
-
+  const items = inventory(opts, selected, effectiveMode);
+  const { managed } = readLock(opts);
   if (opts.withRules) {
-    syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+    for (const { file } of resolveRuleFiles(opts.target, opts.scope, opts.projectDir)) assertDestination(opts, file);
   }
-
-  for (const adapter of selectAdapters(opts.target)) {
-    adapter.syncExtras({
-      scope: opts.scope,
-      projectDir: opts.projectDir,
-      withRules: opts.withRules,
-      withHooks: opts.withHooks,
-      withAgents: opts.withAgents,
-      dryRun: opts.dryRun,
-      repoRoot,
-    });
-  }
-
-  if (!opts.dryRun) {
-    writeLockFile(opts, selected, effectiveMode);
+  console.log(`Platform: ${process.platform} (${process.arch}) | Scope: ${opts.scope} | Mode: ${effectiveMode}`);
+  reconcile(opts, items, managed, linkOrCopy);
+  if (!opts.dryRun) writeLockFile(opts, selected, effectiveMode, managed);
+  if (opts.withRules) syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+  if (opts.scope === "project" && opts.withRules) {
+    if (opts.dryRun) {
+      console.log("  would analyze project and update .agents/rules and .agents/knowledge");
+    } else {
+      const report = analyzeProject(opts.projectDir);
+      console.log(`  project context: ${report.files} source files, ${report.written.length} updates`);
+      for (const warning of report.warnings ?? []) console.warn(`  context: ${warning}`);
+    }
   }
 }
 
 export function uninstallSkills({ target = "all", scope = "project", projectDir = process.cwd(), dryRun = false }) {
-  const available = new Set(listAvailableSkills());
-  for (const t of resolveTargetDirs(target, scope, projectDir)) {
-    console.log(`\n[uninstall:${t.name}] ${t.dir}`);
-    for (const id of available) {
-      const dest = join(t.dir, id);
-      if (!existsSync(dest)) continue;
-      if (dryRun) {
-        console.log(`  would remove: ${id}`);
-      } else {
-        removeExisting(dest);
-        console.log(`  removed: ${id}`);
-      }
-    }
-  }
-  const lockPath = resolveLockPath(scope, projectDir);
-  if (existsSync(lockPath) && !dryRun) {
-    removeExisting(lockPath);
-  }
+  const opts = { target, scope, projectDir, dryRun, withAgents: true, withHooks: true };
+  const items = inventory(opts, listAvailableSkills(), "copy");
+  const lock = readLock(opts);
+  const path = resolveLockPath(scope, projectDir);
+  reconcile(opts, items, lock.managed);
+  if (dryRun || !existsSync(path)) return;
+  if (Object.keys(lock.managed).length) writeLock(path, lock);
+  else rmSync(path);
 }
 
 const isDirectRun = (() => {

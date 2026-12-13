@@ -1,6 +1,6 @@
 interface:
   display_name: "Design Grilling"
-  short_description: "Use when a plan, design or scope needs stress-testing before code exists, including \"grill me\", \"pressure-test this\", \"help me think it t..."
+  short_description: "Resolve consequential product choices with evidence"
   default_prompt: "Use the $grilling skill for this task."
 policy:
   allow_implicit_invocation: true

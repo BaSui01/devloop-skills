@@ -1,8 +1,8 @@
 {
   "name": "devloop-skills",
   "displayName": "DevLoop Skills",
-  "version": "0.3.0",
-  "description": "Cross-agent engineering, modern web, browser debugging, and workflow skills with native support for Snow App, Antigravity, and Codex.",
+  "version": "0.4.0",
+  "description": "Cross-agent autonomous development framework for Codex, Antigravity and Snow App with local project knowledge, design references and resumable verified tasks.",
   "author": {
     "name": "BaSui01"
   },
@@ -18,6 +18,9 @@
     "modern-web",
     "chrome-devtools",
     "go",
-    "java"
+    "java",
+    "autonomous-development",
+    "design-system",
+    "project-context"
   ]
 }

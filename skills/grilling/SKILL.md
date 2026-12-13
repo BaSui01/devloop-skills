@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: Use when a plan, design or scope needs stress-testing before code exists, including "grill me", "pressure-test this", "help me think it through", "should we", "how should we" and any change request whose decisions are still open. Runs a design-tree interview in rounds, one unblocked question set at a time, each with a recommended answer, until the frontier is empty and the user confirms. Read-only research and questions only; never write code, config or git state. Not for lookups, settled plans or one-line fixes.
+description: Use for a design interview or genuinely unresolved product choices affecting scope, permissions, compatibility or irreversible changes. Ask grouped questions with recommendations after checking project evidence. Skip settled choices and routine implementation details.
 allowed-tools:
   - filesystem-read
   - grep-search
@@ -22,7 +22,7 @@ allowed-tools:
 
 # Grilling
 
-Goal: grind the plan until nothing is silently assumed. Done means every branch of the design tree has been visited, the user has decided each open point, and they explicitly confirm the shared understanding.
+Resolve consequential choices the project cannot answer. The user can request an interview alone or authorize implementation once those choices are settled.
 
 ## When not to use
 
@@ -32,26 +32,26 @@ Goal: grind the plan until nothing is silently assumed. Done means every branch 
 
 ## Hard boundaries
 
-- Interview and research only. No code, config, database or Git changes, no side-effecting commands. Implementation starts only after the user confirms.
-- Facts are yours to find; decisions belong to the user. Never ask for anything you can look up.
+- Keep the interview read-only. Do not implement disputed choices. Continue independent authorized work outside the interview.
+- Find verifiable facts in project sources. Respect prior approvals and avoid asking for routine reversible choices.
 - Reply in the user's language. No decorative headings, no recap of the process.
 
 ## 1. Build the tree
 
 - Restate the target and known constraints in one sentence; if the target is vague, ask one scoping question.
 - Design tree: each decision is a node; its children are the decisions it unlocks.
-- Run `memory-search` first for earlier decisions and pitfalls; do not re-ask settled points.
+- Check the project guide, relevant decisions and current contracts. Use host memory only when available and authorized.
 
 ## 2. Find facts (never ask the user)
 
-Pick the narrowest tool per gap and parallelize when possible:
+Pick the narrowest available host tool per gap. Map these examples to the current host.
 
 - Project code, symbols, call chains, contracts: `lsp-*`, `filesystem-read`; use `grep-search` only for literal text such as logs, config and comments.
 - Application settings truth: `config-get` / `config-list` (identify the right scope; do not guess files).
 - Plugin or MCP tool names and parameters: `toolSearch-discover`.
-- In-repo data flow, table structure, existing implementations: Snow App custom `researcher` (or `agent_general`), Antigravity `research` subagent, Codex `researcher` `.toml` subagent.
-- External facts, version differences, official docs: `search_web` / `web-search`; require inline citations.
-- Genuinely complex trade-offs with multiple viable options: plan/reasoning step or `plan` subagent.
+- In-repo data flow, table structure, existing implementations: Snow App custom `researcher` (or `agent_general`), Antigravity `researcher` role or built-in research, Codex `researcher` `.toml` subagent.
+- For external facts use the allowed documentation or search tools and cite the source.
+- For complex trade-offs, compare constraints directly or use an available `architect` when permitted.
 
 Research is an unsettled prerequisite: only questions downstream of it wait. Ask the rest of the frontier now; do not stall.
 
@@ -69,7 +69,7 @@ Frontier = decisions whose prerequisites are settled and that you can ask now wi
 
 - After each settled batch, update progress natively (`todo-todo-manage` in Snow App, `update_steps` in Antigravity): decided items, open questions, questions blocked on research. This survives context compaction.
 - Report only deltas each round: newly settled decisions, assumptions that were overturned, the next frontier.
-- When the user makes a call that will affect later work, save it with `memory-save` (kind=decision): conclusion, rationale, alternatives dropped.
+- Carry settled decisions into the current plan. Preserve durable choices with the project’s approved decision workflow.
 
 ## 5. Converge
 
@@ -77,6 +77,4 @@ The frontier is empty when every branch has been visited and nothing is silently
 
 Close with four items only: settled decisions, remaining risks and costs, dropped alternatives and why, suggested next verification.
 
-Before asking for the go-ahead, load `decision-notes` and write one `proposed` note: Problem, Proposal, Alternatives considered, Acceptance criteria, Risks. One note per decision area, not one per question. Skip the note only when the user explicitly says the decisions do not need to be kept, or when the change is mechanical. Settle cross-cutting terms in `GLOSSARY.md` only when a term is overloaded or used differently across modules: a glossary entry is a definition, not a decision.
-
-Then ask "Shared understanding reached - start implementing?" Do not act before an explicit yes.
+For an interview-only request, stop after reporting the outcome. For an authorized change, continue with `plan-execute` once all necessary answers are known. Use `decision-notes` when a lasting decision warrants it. Ask for authorization only when the user has not given it or the selected mode requires it.

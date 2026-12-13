@@ -4,6 +4,21 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- Project knowledge commands `init`, `analyze`, `design`, `refresh` and `verify`. Local source fingerprints drive incremental extraction of architecture, design references, conventions, business terms and interface evidence.
+- A persistent task queue with four execution modes, eight role briefs, per-task budgets, interrupted work recovery, command checks and content-bound evidence.
+- A bounded `run` driver for Codex, Antigravity and Snow CLI sessions with explicit checks, diagnosis, retries and resumable continuous queues.
+- Six new skills for project understanding, conventions, business rules, design systems, context management and autonomous development. The full framework ships 19 skills.
+
+### Changed
+
+- Every project adapter shares the same knowledge and respects handwritten guides. Installation protects unowned skills and local customizations.
+- Snow includes a standalone notes validator, checks structured receipts and handles additional English and Chinese change requests. Host diagnostics distinguish installed files from confirmed activation.
+- Release checks cover the full offline test suite. GitHub Releases include an npm tarball even when publishing from a maintainer account.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

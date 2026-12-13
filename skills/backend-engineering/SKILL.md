@@ -16,6 +16,8 @@ allowed-tools:
 
 Goal: build reliable, maintainable modular-monolith and microservice backends in Go and Java with explicit boundaries, safe persistence, and reproducible verification.
 
+Check the actual route and the owning module’s conventions first. Use `business-understanding` for state transitions, tenant rules or contract changes. Verify affected SDK, MCP and UI consumers where present.
+
 ## 1. Module & Layer Boundaries
 
 - Keep HTTP/gRPC transport handlers thin: parse, validate external input, enforce auth/tenant scope, delegate to application/domain use cases, and map typed errors to responses.

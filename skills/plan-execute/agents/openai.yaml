@@ -1,6 +1,6 @@
 interface:
   display_name: "Plan & Execute"
-  short_description: "Use when a plan is converged and implementation should start, or when the user says \"build it\", \"implement this\", \"start executing\", \"ref..."
+  short_description: "Implement agreed changes in verifiable batches"
   default_prompt: "Use the $plan-execute skill for this task."
 policy:
   allow_implicit_invocation: true

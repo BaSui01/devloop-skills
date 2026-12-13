@@ -16,6 +16,8 @@ allowed-tools:
 
 Goal: write predictable, strictly typed, high-performance React 19 + TypeScript + Vite applications without over-abstraction or runtime surprises.
 
+Use `project-conventions` for the existing client and state patterns. For a new view, apply `design-system` before selecting components and `ui-verification` after rendering.
+
 ## 1. Strict TypeScript Boundaries
 
 - Never introduce `any` or suppress errors with `@ts-ignore` / `as any` to silence the compiler. Narrow `unknown` at API, storage, and event boundaries.
