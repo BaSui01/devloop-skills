@@ -16,7 +16,12 @@ Use `devloop-skills test-plan` as a starting point when available. Check scripts
 | Broken serialization | Real handler with a representative client | Omitted, null and zero round-trip according to contract |
 | Dialog loses focus | Browser with actual keyboard input | Focus returns to the opener after dismissal |
 
-Build one complete case through the public interface. For a retryable save, arrange a committed write followed by a lost reply. Retry the same logical operation. Check both the response and the count of durable effects. A mock asserting two client calls cannot prove the server saved once.
+Build one complete case through the public interface. For a retryable save, exercise both halves of idempotency.
+
+1. Commit operation A, lose its reply and retry A with the same identity. Verify the replayed result and exactly one durable effect for A.
+2. Submit a valid operation B with its own identity. Verify a second effect for B and no change to A. This rejects a global “already saved” flag that suppresses all later writes.
+
+Inspect persisted state independently. A mock asserting two client calls cannot prove the server saved once.
 
 ## Prove sensitivity
 

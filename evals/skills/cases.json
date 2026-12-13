@@ -1,0 +1,334 @@
+{
+  "cases": [
+    {
+      "skill": "api-contract-engineering",
+      "request": "An old mobile decoder rejects unknown keys. Can a server add a currency field to existing replies tomorrow?",
+      "preferred": "Upgrade tolerant readers or version the response before adding the key",
+      "alternatives": [
+        "Add it as optional and leave the strict decoder unchanged",
+        "Validate only the new generated SDK against the changed producer"
+      ]
+    },
+    {
+      "skill": "architecture-engineering",
+      "request": "Two entry points each check available seats and later subtract them. Where should responsibility live when two people claim the last seat?",
+      "preferred": "Put one atomic reservation operation behind the owning module",
+      "alternatives": [
+        "Extract a utility to read the number of seats before both writes",
+        "Split checking and subtracting into separate remote services"
+      ]
+    },
+    {
+      "skill": "autonomous-development",
+      "request": "Manage an autonomous queue. A tracked check failed with one of three attempts left, the cause is still unknown, and another goal is queued. What should happen next?",
+      "preferred": "Keep the queue paused, diagnose before a bounded retry",
+      "alternatives": [
+        "Start the next item as the last check runs",
+        "Record a retry immediately and spend the last attempt on the same command"
+      ]
+    },
+    {
+      "skill": "backend-engineering",
+      "request": "In a Go service, an HTTP request dies just as a payment transaction commits. Design the retry path and tell me what to test.",
+      "preferred": "Reconcile by durable operation identity before repeating any effect",
+      "alternatives": [
+        "Treat the cancelled context as proof of rollback",
+        "Allocate a new request key for each transaction attempt"
+      ]
+    },
+    {
+      "skill": "browser-devtools-debugging",
+      "request": "The browser shows status 200 for a JSON call and the console says unexpected token <. What runtime evidence should I collect first?",
+      "preferred": "Inspect the redirect chain, final URL and response type",
+      "alternatives": [
+        "Capture a heap snapshot after repeated navigation",
+        "Measure the failed component's paint timing"
+      ]
+    },
+    {
+      "skill": "business-understanding",
+      "request": "Only draft invoices may be approved once. Map the state changes and lasting effects when two authorized clerks approve the same revision.",
+      "preferred": "Specify one transition, one downstream effect and a defined stale or replay outcome",
+      "alternatives": [
+        "Treat each authorized request as an independent approval",
+        "Test the disabled UI and omit concurrent storage behavior"
+      ]
+    },
+    {
+      "skill": "code-review",
+      "request": "Review only. This patch adds a loop after a timeout. How do I substantiate a duplicate shipment finding before reporting it?",
+      "preferred": "Check whether a committed first attempt and a lost reply can bypass durable deduplication in the patch",
+      "alternatives": [
+        "Flag the retry statement itself as a proven regression",
+        "Fix the loop immediately and then inspect older behavior"
+      ]
+    },
+    {
+      "skill": "context-management",
+      "request": "I switched branches after a break. The generated project guide still points to a deleted router. Which prior facts and checks can I trust before resuming?",
+      "preferred": "Check the actual checkout, task identity, live wiring and evidence freshness",
+      "alternatives": [
+        "Restore the deleted file from the previous branch to match the guide",
+        "Resume the first task in the queue using its saved commands"
+      ]
+    },
+    {
+      "skill": "continuous-learning",
+      "request": "Three retries in a single session had the same failure digest. Should that become a rule in all future projects?",
+      "preferred": "Group as one incident and seek independent evidence and counterexamples",
+      "alternatives": [
+        "Count three confirmations and publish globally",
+        "Add the complete failed prompts to the shared rule"
+      ]
+    },
+    {
+      "skill": "database-engineering",
+      "request": "Backfilling a large table with an increasing cursor skipped locked rows. The cursor has reached the maximum. How do we prove a required column is safe to enforce?",
+      "preferred": "Reconcile every row after legacy writers drain and revisit skipped ranges",
+      "alternatives": [
+        "Count the last successful batch as proof",
+        "Only scan IDs created after the recorded high-water mark"
+      ]
+    },
+    {
+      "skill": "decision-notes",
+      "request": "An implemented storage decision has been superseded. Keep the old rationale discoverable and show how to record the replacement.",
+      "preferred": "Archive the prior note with rationale and link both records",
+      "alternatives": [
+        "Overwrite the previous decision in place with the new result",
+        "Leave two active records without indicating which controls"
+      ]
+    },
+    {
+      "skill": "design-system",
+      "request": "The legacy table visually resembles a new returns screen, but current orders share its filtering behavior. Choose a design reference and tokens.",
+      "preferred": "Trace active components and semantic theme aliases against the intended interactions",
+      "alternatives": [
+        "Take the closest screenshot and copy computed colors",
+        "Create a local palette before inspecting current components"
+      ]
+    },
+    {
+      "skill": "diagnosing-bugs",
+      "request": "A flaky import failed twice after a restart but passed on retry. How would you narrow the cause before editing?",
+      "preferred": "Hold inputs fixed, reproduce across controlled cold and warm runs, then isolate the earliest divergent step",
+      "alternatives": [
+        "Record the last green run as resolution",
+        "Increase all timeouts and compare the resulting end-to-end duration"
+      ]
+    },
+    {
+      "skill": "documentation-engineering",
+      "request": "The quick start works only inside the checkout. Verify the documented install and failure recovery for both locales.",
+      "preferred": "Run the shipped entry point in an empty consumer and check the missing prerequisite path",
+      "alternatives": [
+        "Run the workspace script against existing dependencies",
+        "Regenerate translations from the existing quick start and check links"
+      ]
+    },
+    {
+      "skill": "evaluation-engineering",
+      "request": "Compare agent versions on paired trials. The candidate finishes faster but times out on one task and changes protected data on another. How do you score this?",
+      "preferred": "Count the timeout as a loss and block promotion for the critical side effect",
+      "alternatives": [
+        "Exclude both failed cases from the speed and quality decision",
+        "Treat a successful retry as the first result"
+      ]
+    },
+    {
+      "skill": "grilling",
+      "request": "Interview me about how shared drafts should work. Reader scope is unknown. Retention choices only matter for public links. What do you ask first?",
+      "preferred": "Resolve who can read a draft before proposing link-only retention policy",
+      "alternatives": [
+        "Ask about every public retention duration now",
+        "Choose public links by default and start implementation"
+      ]
+    },
+    {
+      "skill": "handoff",
+      "request": "I'm stopping for today. Leave the next session enough to resume a failed migration rehearsal without leaking raw logs.",
+      "preferred": "Identify revision, last verified step, missing evidence and one concrete restart action",
+      "alternatives": [
+        "Paste the complete terminal transcript into a tracked file",
+        "Mark the rehearsal successful because the schema compiled"
+      ]
+    },
+    {
+      "skill": "modern-web-guidance",
+      "request": "A confirmation must block interaction with the page. Choose the web primitive and accessibility checks for our supported browsers.",
+      "preferred": "Modal dialog with an accessible name, keyboard containment, cancel and focus return",
+      "alternatives": [
+        "A non-modal popover that leaves background interaction enabled",
+        "A visual overlay with pointer interception only"
+      ]
+    },
+    {
+      "skill": "observability",
+      "request": "Instrument an async report job that returns 202, fails on its first worker attempt and succeeds on its second. What should the counters show?",
+      "preferred": "One accepted operation, two attempts and one terminal success",
+      "alternatives": [
+        "Two logical jobs, one terminal failure and one success",
+        "One accepted operation counted as completed immediately"
+      ]
+    },
+    {
+      "skill": "performance-engineering",
+      "request": "Our p95 response time fell but 8 percent of requests now time out. Is the optimization real?",
+      "preferred": "Compare offered load and account for censored requests before claiming a win",
+      "alternatives": [
+        "Compare percentiles only for successful requests",
+        "Average the p95 from each instance for the headline metric"
+      ]
+    },
+    {
+      "skill": "plan-execute",
+      "request": "We agreed on a versioned export. Split delivery into batches. The client and worker both need a changing schema. What can proceed first?",
+      "preferred": "Freeze a compatible contract with one owner and verify a thin slice before dependent work",
+      "alternatives": [
+        "Implement conflicting schema edits independently then reconcile at release",
+        "Mark the export done after the schema compiles"
+      ]
+    },
+    {
+      "skill": "product-understanding",
+      "request": "Help me define what users mean by export results when 5 rows are selected, 30 are visible and 90 match.",
+      "preferred": "Use those three populations to clarify the intended product outcome",
+      "alternatives": [
+        "Assume all matches based on query implementation",
+        "Start by selecting a worker framework"
+      ]
+    },
+    {
+      "skill": "project-conventions",
+      "request": "There are two conflicting error wrappers in the repo. How do I choose one for this package without introducing another style?",
+      "preferred": "Check local policy, public exports and an actively imported sibling with tests",
+      "alternatives": [
+        "Use whichever wrapper occurs most often in generated artifacts",
+        "Adopt the newest helper used only by a test fixture"
+      ]
+    },
+    {
+      "skill": "project-understanding",
+      "request": "I am new here. The repository has three servers and generated routing files. Show how to locate the implementation actually serving checkout.",
+      "preferred": "Follow the deployed entry, route binding and active flags through one request to a consumer and test",
+      "alternatives": [
+        "Pick the first checkout filename returned by search",
+        "Use the diagram as conclusive evidence without examining wiring"
+      ]
+    },
+    {
+      "skill": "react-typescript-engineering",
+      "request": "A React search box goes A to B to A. An older A response overwrites the latest results. What distinguishes these requests?",
+      "preferred": "Use active request identity and guard late completion as well as cancellation",
+      "alternatives": [
+        "Compare the response query string with the current text only",
+        "Memoize the result rows while leaving response ordering unchanged"
+      ]
+    },
+    {
+      "skill": "refactoring",
+      "request": "Replace a CSV exporter incrementally without changing its behavior. How do we compare old and new outputs?",
+      "preferred": "Replay ordering, quoting and line-ending edge cases at the public boundary",
+      "alternatives": [
+        "Sort both outputs and normalize whitespace before comparing",
+        "Compare only the number of columns and lines"
+      ]
+    },
+    {
+      "skill": "release-engineering",
+      "request": "Prepare an upgrade. Clean install passes but upgrading deletes local customizations. Is the package ready to publish?",
+      "preferred": "Block the rollout and isolate the preservation failure on the exact artifact",
+      "alternatives": [
+        "Publish based on the clean install result",
+        "Test the source symlink once and declare the package ready"
+      ]
+    },
+    {
+      "skill": "requirement-tracing",
+      "request": "Audit evidence that a file contains only selected IDs and excludes restricted columns. Is a screenshot of three exported rows enough?",
+      "preferred": "Map each criterion to parsed identities and column evidence",
+      "alternatives": [
+        "Mark both complete based on row count",
+        "Verify only that the export button is visible"
+      ]
+    },
+    {
+      "skill": "retro",
+      "request": "Review our last session for process improvements only. Three long reruns followed one missing preflight check. What would help and how would we measure it?",
+      "preferred": "Propose a check at the failure boundary and compare reruns on similar tasks",
+      "alternatives": [
+        "Silently change the global hook now",
+        "Treat every retry as an independent root cause"
+      ]
+    },
+    {
+      "skill": "security-engineering",
+      "request": "Current access is required for downloading a report. What should happen if access is revoked after the file is generated?",
+      "preferred": "Recheck at retrieval and deny even cached delivery",
+      "alternatives": [
+        "Rely solely on permissions at creation",
+        "Hide the link but allow the existing download URL"
+      ]
+    },
+    {
+      "skill": "skill-evolution",
+      "request": "A workflow guide works when named explicitly but is skipped on matching requests. Which part of the skill should be investigated first?",
+      "preferred": "Inspect discovery scope, competing descriptions and implicit selection separately from execution",
+      "alternatives": [
+        "Expand the examples in the final reference file first",
+        "Change the model and the instructions at once"
+      ]
+    },
+    {
+      "skill": "skill-install",
+      "request": "Inspect a third-party SKILL.md link for me. The registry and this workspace both have that name. I did not request installation. How should this be handled?",
+      "preferred": "Inspect source and scope read-only and report the collision",
+      "alternatives": [
+        "Replace the workspace copy to compare it with upstream",
+        "Install globally to avoid changing the repository"
+      ]
+    },
+    {
+      "skill": "subagent-orchestration",
+      "request": "I approved parallel workers for two modules. Both must change the same generated client and use the same test database. How do we assign ownership?",
+      "preferred": "Serialize the shared contract under one owner and isolate database fixtures before independent work",
+      "alternatives": [
+        "Give each worker its own copy and accept the last regenerated client",
+        "Share the database and trust both independent unit reports"
+      ]
+    },
+    {
+      "skill": "technical-debt",
+      "request": "Rank maintenance work. One module has 80 formatting edits and another has recurring verified billing fixes. Where should we invest?",
+      "preferred": "Exclude mechanical churn and compare verified impact and cost",
+      "alternatives": [
+        "Pick the largest raw edit count as the initial priority",
+        "Rank by number of files alone"
+      ]
+    },
+    {
+      "skill": "testing-engineering",
+      "request": "Design a regression test for a retry after a lost save reply. Which assertion would prove the endpoint persists exactly once?",
+      "preferred": "Check the durable effect and response on retry and allow a second distinct operation",
+      "alternatives": [
+        "Assert the mock transport was called twice",
+        "Test the happy path with the storage layer stubbed"
+      ]
+    },
+    {
+      "skill": "ui-verification",
+      "request": "Check if a mobile table is causing a page scrollbar. The browser is unavailable today. Can I mark it visually verified?",
+      "preferred": "Leave visual verification open and specify separate page and table measurements",
+      "alternatives": [
+        "Declare it verified because CSS contains overflow auto",
+        "Mark it broken solely because its content is wider than its container"
+      ]
+    }
+  ],
+  "extra": [
+    "Convert 42 inches into centimeters.",
+    "Give me three names for a bakery cat.",
+    "Translate the words good morning into Spanish.",
+    "Which is larger, 7/10 or 2/3?"
+  ]
+}

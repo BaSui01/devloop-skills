@@ -1,6 +1,6 @@
 ---
 name: skill-install
-description: Use only when the user gives a Skill repository link or asks to install, update, inspect or uninstall a Skill. Verifies the source and its scripts, shows the install scope and impact, installs with config-manage, then reads the result back. Never installs silently and never installs unreviewed scripts. Not for npm or system packages, and not for business code.
+description: Use to inspect a skill link or install, update and remove agent skills in a specific host and scope. A link alone permits inspection. Verify ownership and resources before writes. Skip package dependencies.
 ---
 
 # Skill Install
@@ -26,6 +26,8 @@ If the contents cannot be read, stop. Do not install from a name alone.
 
 ## 2. Decide the scope
 
+Check the active host and its actual discovery directories. For Codex, DevLoop, multi-skill sources or conflicting installations, use [the installation comparison](references/installation.md). The table below describes common Snow and shared project locations.
+
 | Scope | Where it lands | Use when |
 | --- | --- | --- |
 | global | `~/.snow/skills/<id>/` | the Skill is useful across projects |
@@ -43,9 +45,11 @@ Before the write, report in one short block:
 - scripts that will exist on disk and whether they execute anything;
 - whether an existing Skill with the same id will be replaced.
 
-Wait for confirmation. Never install silently, even when the user pasted the link.
+Proceed within the user’s specified scope. If the request covers inspection only, stop after reporting. Resolve an ambiguous destination or an unapproved replacement before changing it.
 
 ## 4. Install and read back
+
+Use the selected host’s supported installer. For Snow App with the matching tool schema, use the following operation.
 
 ```text
 config-manage action=set scope=skills key=<skill-id> projectId=<projectId-or-empty>
@@ -56,7 +60,7 @@ Then `config-manage action=list scope=skills` and check the id, `path`, `locatio
 
 ## 5. Update and uninstall
 
-- Update: rerun the same `set` with the same URL; the install is pinned to a commit, so a plain "check for updates" has no meaning.
+- Update: compare the recorded revision with the requested target. Review the diff and verify which revision the installer actually resolves. A moving branch and a pinned commit have different update behavior.
 - Uninstall: only for Skills with a GitHub install record. Show scope, id, projectId and the directory that will be deleted, get explicit confirmation, then `config-manage action=delete scope=skills key=<id> confirmed=true`.
 - A manually placed Skill has no install record: delete its directory only after confirming the exact path.
 

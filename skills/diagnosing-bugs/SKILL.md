@@ -24,7 +24,7 @@ Goal: find the root cause before changing code. Guessing, retrying, swallowing e
 
 ## 2. Build a feedback loop
 
-Use what already exists; do not add a test suite just to debug.
+Prefer the smallest existing loop that exhibits the same failure. For intermittent symptoms or conflicting signals, use [the reproduction worksheet](references/reproduction.md). Capture the failure signature before simplifying the setup.
 
 - Language-server diagnostics on the involved files.
 - The repository's typecheck and build commands.
@@ -34,7 +34,7 @@ Use what already exists; do not add a test suite just to debug.
 
 ## 3. Narrow the layer
 
-Trace the real chain and find the first layer that disagrees:
+Trace a failing and a passing input from the same boundary. Find the earliest point where the expected outcome diverges. For a service inspect routing, validation, use case, storage and delivery. For a desktop app an example is
 
 ```text
 UI -> bridge/preload API -> IPC handler -> native binding -> storage or provider
@@ -54,7 +54,7 @@ Check the contract at each hop with semantic tools and source reads. A UI bug an
 
 ## 6. Fix and verify
 
-- Record the confirmed cause and evidence first. With a Snow guard, update the bug note and set `phase` to `fix`. For a failed tracked check, the parent runs `devloop-skills task retry "confirmed cause"` before the next check within budget.
+- Record the confirmed cause and evidence first. With a Snow guard, update the bug note and set `phase` to `fix`. For a failed tracked check, the parent runs `devloop-skills task retry --reason "confirmed cause"` before the next check within budget.
 - Fix the root cause with the smallest change that preserves existing contracts.
 - Verify with the same loop that reproduced the bug, plus diagnostics and the relevant build command. If native modules changed, rebuild them and restart the app before runtime verification.
 - Remove temporary logs. For a durable lesson, use `decision-notes` or record the symptom, cause and prevention outside managed sections in the project guide.

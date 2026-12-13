@@ -1,6 +1,6 @@
 interface:
   display_name: "Session Retro"
-  short_description: "Use when the user asks for a retrospective or \"what should we improve\" after a difficult session, or when repeated mistakes suggest the e..."
-  default_prompt: "Use the $retro skill for this task."
+  short_description: "Prioritize process improvements from session evidence"
+  default_prompt: "Use $retro to trace avoidable rework, rank changes and propose a measurable follow-up."
 policy:
   allow_implicit_invocation: true

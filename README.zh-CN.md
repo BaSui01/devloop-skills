@@ -120,6 +120,10 @@ DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`Pol
 
 ## 技能
 
+后端开发可查阅 [Go 请求与事务生命周期](skills/backend-engineering/references/go-services.md)和 [Spring Boot 事务边界](skills/backend-engineering/references/spring-services.md)。跨会话和并行开发可查阅[任务恢复](skills/autonomous-development/references/task-recovery.md)与[任务依赖示例](skills/subagent-orchestration/references/waves.md)。
+
+在源码仓库运行 `node evals/skills/compare.mjs` 可离线检查场景覆盖和技能引用。[评测指南](https://github.com/BaSui01/devloop-skills/tree/main/evals/skills)说明了如何按需调用真实模型，以及各项结果能证明什么。
+
 每个技能在自己的目录内提供判断依据和案例。需要时再查阅[React 请求竞态](skills/react-typescript-engineering/references/data-and-rendering.md)、[参考页面选择](skills/design-system/references/screen-map.md)、[Web 平台能力选型](skills/modern-web-guidance/references/platform-decisions.md)、[浏览器测量](skills/ui-verification/references/browser-probes.md)和[运行时排查](skills/browser-devtools-debugging/references/runtime-triage.md)。指南内标明了本次参考的社区资料，单独安装技能后也能离线使用。
 
 | 技能 | 职责 | 输出 |

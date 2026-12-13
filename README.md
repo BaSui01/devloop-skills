@@ -102,6 +102,10 @@ Initialization configures supported native role files and hooks. Use `activate` 
 
 ## Skills
 
+For Go and Spring Boot, see [request lifetimes](skills/backend-engineering/references/go-services.md) and [transaction boundaries](skills/backend-engineering/references/spring-services.md). For work spanning sessions, see [task recovery](skills/autonomous-development/references/task-recovery.md) and [worker dependencies](skills/subagent-orchestration/references/waves.md).
+
+From a source checkout, run `node evals/skills/compare.mjs` to check scenario coverage and linked resources offline. The [evaluation guide](https://github.com/BaSui01/devloop-skills/tree/main/evals/skills) describes the opt-in live comparison and what its scores measure.
+
 Each skill keeps its decisions and examples in its own directory. Follow the linked guides when needed, for example [React request races](skills/react-typescript-engineering/references/data-and-rendering.md), [reference screens](skills/design-system/references/screen-map.md), [web platform choices](skills/modern-web-guidance/references/platform-decisions.md), [browser probes](skills/ui-verification/references/browser-probes.md) and [runtime triage](skills/browser-devtools-debugging/references/runtime-triage.md). The guides credit community practices and work without installing the cited skills.
 
 | Skill | Use for | Output |

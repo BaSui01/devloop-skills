@@ -1,6 +1,6 @@
 interface:
   display_name: "Decision Notes"
-  short_description: "Use when a non-trivial change must keep its why (behavior, architecture, cross-file contracts, process or tooling, testing strategy, on-d..."
-  default_prompt: "Use the $decision-notes skill for this task."
+  short_description: "Record durable choices, tradeoffs and checks"
+  default_prompt: "Use $decision-notes to capture the controlling decision, rejected alternatives and verification in the project’s existing note system."
 policy:
   allow_implicit_invocation: true

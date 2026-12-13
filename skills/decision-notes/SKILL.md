@@ -1,6 +1,6 @@
 ---
 name: decision-notes
-description: Use when a non-trivial change must keep its why (behavior, architecture, cross-file contracts, process or tooling, testing strategy, on-disk/wire/config formats), when a design interview ends and the decisions must be written down, or when a decision is superseded or a defect leaves a lesson. Writes one note under .agents/notes/<lifecycle>/<class>/ with the strongest rejected alternatives and the verification, then runs the tree check. Not for formatting, renames, styling, CRUD, tagging or behavior-neutral dependency patches.
+description: Use to record why a significant decision was adopted, rejected or superseded. Preserve alternatives, consequences and verification in the existing project records. Skip mechanical changes and ordinary progress updates.
 ---
 
 # Decision Notes
@@ -39,6 +39,19 @@ An `architecture` note also carries the ADR bar: offer it only when the decision
 - If the host repository already records decisions, map its states and classes onto this layout instead of creating a second system.
 - If `.agents/notes` does not exist, create the four lifecycle folders; create a class folder on first use. Do not pre-create every class.
 
+## Choose the record to change
+
+| Situation | Preserve | Change |
+| --- | --- | --- |
+| Evidence arrives for the same proposal | Original date, problem and alternatives | Move the record to implemented and replace the plan with verified consequences |
+| The decision still holds but a command moved | The existing record and lifecycle | Correct the pointer and check the command |
+| A new policy reverses an implemented decision | The historical rationale and the reason it was reasonable then | Create a successor, link both ways, archive the predecessor when obsolete |
+| An option was discussed but never adopted | The actual proposal and constraints | Mark it rejected with the reason and the chosen alternative |
+
+For example, a local worker may have been appropriate while all jobs lived in one process. If multiple instances now require shared ownership, cite the incident or test that changed the decision. Include the cost of coordinating leases and the test demonstrating recovery after loss of ownership. Avoid rewriting history to suggest the old rationale was always wrong.
+
+See [Documentation and ADRs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md) for preserving decision context and lifecycle.
+
 ## Note shape
 
 The first two lines are fixed:
@@ -75,7 +88,7 @@ An execution plan adds an `## Execution batches` table under the free sections: 
    ```
 
    Use the actual loaded skill path. When the host has its own wrapper or npm script, run that instead; never skip the check because no wrapper exists.
-6. Report the note path and the check result. Do not paste the whole note into the conversation.
+7. Report the note path and the check result. Do not paste the whole note into the conversation.
 
 ## Boundary with memory
 

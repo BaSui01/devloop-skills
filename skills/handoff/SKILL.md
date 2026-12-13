@@ -31,6 +31,16 @@ Write a handoff document that lets a fresh session continue without replaying th
 9. **Suggested skills**: which skills the next agent should load, by name.
 10. **Next first step**: the single action to take first, not a vague "continue".
 
+## Preserve a reproducible restart point
+
+Date the memo, include the checked revision and identify any uncommitted changes that exist only in this checkout. Include where the next agent can actually obtain them. Mark a local artifact inaccessible on another machine as such. Separate observations from hypotheses and record any side effect that might already have succeeded.
+
+For example, “Import rehearsal on the test branch. Batch 18 committed, then saving the checkpoint timed out. The latest receipt covers batch 17. Before replay, compare the checkpoint with the committed rows for batch 18 in the isolated database. Do not advance the cursor until reconciled.” Replace example details with verified project facts.
+
+If there is no approved persistent memo location, return the redacted handoff in the response and state that no file was saved. The receiving session should recheck volatile claims before continuing.
+
+Community practice — [Matt Pocock's Handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) on dating the snapshot, selecting the next focus and referencing existing artifacts.
+
 ## Rules
 
 - Reference existing artifacts (specs, plans, ADRs, issues, commits, diffs) by path or URL; do not duplicate them.

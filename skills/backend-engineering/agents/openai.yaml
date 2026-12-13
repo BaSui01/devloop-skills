@@ -1,6 +1,6 @@
 interface:
   display_name: "Backend Engineering (Go & Java)"
-  short_description: "Use when designing, implementing, or reviewing Go or Java (Spring Boot) backend services to enforce clean module boundaries, safe transac..."
-  default_prompt: "Use the $backend-engineering skill for this task."
+  short_description: "Verify Go and Spring transactions, retries and errors"
+  default_prompt: "Use $backend-engineering to trace the request, protect durable effects and exercise the failure windows."
 policy:
   allow_implicit_invocation: true

@@ -22,6 +22,10 @@ Delegate only when the host permits it and parallel work has independent outputs
 
 The installer configures Codex TOML roles, Snow CLI Markdown roles and hooks, and Antigravity Markdown roles. Run `devloop-skills activate --status --probe` for local discovery signals. Verify role availability with the current host. Snow App uses its own tool plugin and config-manage for roles and hooks. Never infer desktop activation from the Snow CLI. Use native delegation if available and the task allows it. In the CLI, `run --team auto` dispatches role-specific sessions in order and accepts explicit host assignments. Keep one writer active in a shared checkout.
 
+## Check independence before dispatch
+
+Draw the write set including generated clients, manifests, lockfiles, fixtures, caches and external state. Two modules can still contend for a database or a fixed port. Allocate unique fixtures and ports or serialize those checks. Give the parent the shared contract until it is stable. Use the [worker plan example](references/waves.md) for dependency waves and receipt review.
+
 ## Assign and verify
 
 1. The main agent owns planning, shared contracts, task state and integration. With an active task, use `devloop-skills task brief <role>` as the starting point. Pass the same revision, project guide, relevant rule and decision paths, design reference, frozen contract, goal, dependencies and budget to every participant.
@@ -36,4 +40,4 @@ Include all modified files, gate commands with real exit codes and all requested
 
 4. Check each returned diff and artifact against the assigned scope and acceptance list. A well-formed receipt cannot establish relevance. Continue the same agent for missing work or take it over explicitly. Integrate isolated changes before the parent runs the final combined checks.
 
-For independent writes, prepare an explicit JSON worker plan and preview devloop-skills parallel --dry-run. Require disjoint paths and an integrated validation command. Each wave uses isolated sources and promotes only after verification. The CLI host snow-cli and the Snow App plugin are separate.
+For independent writes, prepare an explicit JSON worker plan and preview `devloop-skills parallel --plan jobs.json --host codex --jobs 2 --dry-run`. Require disjoint paths and an integrated validation command. Each wave uses isolated sources and promotes only after verification. The CLI host snow-cli and the Snow App plugin are separate.

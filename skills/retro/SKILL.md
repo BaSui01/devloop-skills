@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Use when the user asks for a retrospective or "what should we improve" after a difficult session, or when repeated mistakes suggest the environment is at fault. Reviews the session against logs, usage, hooks and check results, then proposes prioritized fixes to rules, checks, skills and tooling. Proposes only; applies after confirmation. Not a code review.
+description: Use when the user asks for a retrospective or "what should we improve" after a difficult session, or when repeated mistakes suggest the environment is at fault. Reviews the session against logs, usage, hooks and check results, then proposes prioritized fixes to rules, checks, skills and tooling. Keep retrospective-only requests read-only. Not a code review.
 ---
 
 # Retro
@@ -11,7 +11,7 @@ Improve the agent's environment so the next session goes better. Do not re-litig
 
 - The user wants a code review: use a review skill or a review sub-agent.
 - There is no session evidence or log to inspect: ask for the session first.
-- You intend to apply changes immediately: propose them and wait for confirmation.
+- For a combined review and repair request, keep changes within the authorized scope.
 
 ## 1. Read the primary sources
 
@@ -33,8 +33,18 @@ Improve the agent's environment so the next session goes better. Do not re-litig
 - **Skills**: did a skill trigger at the wrong time, miss a step, or carry stale paths? Propose a concrete edit.
 - **Decision notes**: did a non-trivial change ship without a note, did a note contradict the code, or did a check fail while nobody looked? Prefer wiring a check over writing a reminder.
 
-## 3. Report
+## 3. Reconstruct a costly detour
+
+Start at the last failed check and work backward to the earliest point where evidence could have changed the outcome. Distinguish independent incidents from retries, and an available safeguard that was skipped from one that never existed.
+
+For example, three failed builds in one session may all follow one unsupported runtime. Confirm the effective version, compare with a successful run and check the documented minimum. If a preflight already exists, inspect why the entry point missed it. Propose the smallest change that would have surfaced the mismatch sooner.
+
+Estimate wasted time from observed durations. A useful follow-up is time to first actionable diagnostic on the next comparable setup, including the cost added to a healthy run. Give higher priority to repeatable lost work or data risk than to cosmetic inconvenience.
+
+See [ECC Brownfield Retrospective](https://github.com/affaan-m/ecc/blob/main/skills/brownfield-retrospective/SKILL.md) for reconstructing decisions from current evidence and checking the outcome again.
+
+## 4. Report
 
 Present candidates ordered by severity. For each: the symptom observed in this session, the proposed change, where it lives, and how to verify it helps.
 
-Do not apply changes without confirmation. When the user approves, update the rule, skill, hook or check, then verify the change with the same workflow that exposed the problem.
+When implementation is authorized, update the rule, skill, hook or check, then verify the change with the same workflow that exposed the problem.

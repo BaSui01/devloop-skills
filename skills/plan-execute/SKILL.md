@@ -17,6 +17,14 @@ Keep the plan in the host task tracker or an existing proposal. When a durable d
 
 Prefer one independently testable vertical slice per batch. For each batch identify what would invalidate the result or block the next step. Create a native todo item per batch if available. Only the parent agent advances shared state.
 
+## Check the dependency graph
+
+For example, when adding CSV export, first produce one correctly escaped row through the real route. Freeze column order and the denial response. The worker and client can then use that contract independently if their files and fixtures are disjoint. Verify cancellation and empty data after integration.
+
+A batch is too broad when a failure cannot be attributed to one outcome. A batch is too narrow when its only proof is that a new type exists. If a downstream case changes the frozen schema, reopen the contract row, mark affected client and worker checks stale, and keep unrelated evidence. Recompute the remaining budget before starting another attempt.
+
+Use [Addy Osmani's task breakdown](https://github.com/addyosmani/agent-skills/blob/main/skills/planning-and-task-breakdown/SKILL.md) for vertical slices and [Superpowers execution](https://github.com/obra/superpowers/blob/main/skills/executing-plans/SKILL.md) for checkpoints.
+
 ## Execute and verify
 
 1. Mark the batch `in-progress`. Read the real entry point and its callers. Match the current module using `project-conventions`. For rendered work, select the design reference before editing. Inspect workspace status to preserve unrelated changes.

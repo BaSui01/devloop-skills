@@ -14,4 +14,17 @@ Read the nearest contributor rules and `.agents/rules/coding-conventions.md` if 
 - Resolve disagreements using explicit project rules and current contracts, then the nearest maintained example. When examples differ by package, keep both styles local. Escalate only conflicts that affect the requested behavior or a binding boundary.
 - Apply the same type, naming, file placement and test conventions as the chosen analogue. Format touched files only. Inspect the diff for unrelated churn, duplicate utilities and undocumented contract changes.
 
+## Resolve conflicting examples
+
+Suppose the global guide recommends a shared HTTP client while several nearby files call the transport directly. Check which files ship, whether those direct calls implement the client itself, and which helpers inject tenant scope, translate errors and propagate cancellation. Trace an invalid request and a cancelled one through both paths. An apparent shortcut may drop required behavior.
+
+| Signal | Interpretation |
+| --- | --- |
+| A maintained public export with package checks and active callers | Start here and exercise the consumer contract |
+| A test override or an example behind a retired flag | Useful for history, weak precedent for production code |
+| Generated code disagrees with the formatter | Check the generator and excluded paths before formatting |
+| Two supported packages deliberately differ | Follow the target package and document only necessary cross-package exceptions |
+
+See [ECC Coding Standards](https://github.com/affaan-m/ecc/blob/main/skills/coding-standards/SKILL.md) for explicit scope, naming and reuse considerations.
+
 Return the reference path and symbol, reused abstractions, any necessary deviation and the results of applicable checks. Capture a durable exception in the project's existing decision record when warranted.
