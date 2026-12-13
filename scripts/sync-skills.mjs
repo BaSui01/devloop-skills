@@ -30,6 +30,7 @@ export function parseArgs(argv) {
     skills: null,
     dryRun: false,
     withRules: false,
+    withHooks: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -50,6 +51,8 @@ export function parseArgs(argv) {
       );
     } else if (arg === "--with-rules") {
       opts.withRules = true;
+    } else if (arg === "--with-hooks") {
+      opts.withHooks = true;
     } else if (arg === "--dry-run") {
       opts.dryRun = true;
     } else if (arg === "-h" || arg === "--help") {
@@ -76,6 +79,7 @@ Options:
   --project <path>                        Project root when --scope project (default: cwd)
   --skills <a,b,c>                        Comma-separated skill names (default: all)
   --with-rules                            Idempotently inject closed-loop workflow rules into agent rule files
+  --with-hooks                            Install Snow App workflow hook script (snow-workflow-hook.mjs)
   --dry-run                               Print planned actions without writing
   -h, --help                              Show help
 `);
@@ -181,8 +185,31 @@ export function resolveRuleFiles(target, scope, projectDir) {
     if (want("antigravity") || want("codex")) {
       files.push({ name: "antigravity+codex", file: join(projectDir, "AGENTS.md") });
     }
+    if (want("antigravity")) {
+      files.push({
+        name: "antigravity-rule",
+        file: join(projectDir, ".agents", "rules", "devloop-workflow.md"),
+      });
+    }
   }
   return files;
+}
+
+export function syncHooks(target, scope, projectDir, dryRun) {
+  if (target !== "all" && target !== "snow") return;
+  const srcHook = join(repoRoot, "scripts", "snow-workflow-hook.mjs");
+  if (!existsSync(srcHook)) return;
+  const { snowHome } = resolveGlobalHomes();
+  const destDir = scope === "global" ? join(snowHome, "hooks") : join(projectDir, ".snow", "hooks");
+  const destFile = join(destDir, "snow-workflow-hook.mjs");
+  console.log("\n[hooks]");
+  if (dryRun) {
+    console.log(`  would install Snow hook: ${destFile}`);
+    return;
+  }
+  mkdirSync(destDir, { recursive: true });
+  cpSync(srcHook, destFile);
+  console.log(`  installed (snow): ${destFile}`);
 }
 
 export function syncRules(target, scope, projectDir, dryRun) {
@@ -252,6 +279,9 @@ export function syncSkills(opts) {
 
   if (opts.withRules) {
     syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+  }
+  if (opts.withHooks) {
+    syncHooks(opts.target, opts.scope, opts.projectDir, opts.dryRun);
   }
 }
 

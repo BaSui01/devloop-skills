@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { join, resolve } from "node:path";
@@ -8,6 +9,7 @@ import {
   listAvailableSkills,
   readSkillMeta,
   repoRoot,
+  resolveGlobalHomes,
   resolveRuleFiles,
   resolveTargetDirs,
   syncSkills,
@@ -80,7 +82,8 @@ Options:
   --preset <full|minimal|frontend|debug>  Skill bundle preset (default: full)
   --skills <a,b,c>                        Explicit comma-separated skill list
   --project <path>                        Project directory when --scope project
-  --with-rules / --no-rules               Inject closed-loop workflow rules (default: --with-rules in non-interactive)
+  --with-rules / --no-rules               Inject closed-loop workflow rules (default: --with-rules)
+  --with-hooks / --no-hooks               Install Snow App workflow hook script (default: --with-hooks)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
   -v, --version                           Show version
@@ -104,6 +107,7 @@ function parseCliArgs(argv) {
     skills: null,
     projectDir: process.cwd(),
     withRules: true,
+    withHooks: true,
     yes: false,
     dryRun: false,
     explicitFlags: new Set(),
@@ -140,6 +144,12 @@ function parseCliArgs(argv) {
     } else if (a === "--no-rules") {
       opts.withRules = false;
       opts.explicitFlags.add("withRules");
+    } else if (a === "--with-hooks") {
+      opts.withHooks = true;
+      opts.explicitFlags.add("withHooks");
+    } else if (a === "--no-hooks") {
+      opts.withHooks = false;
+      opts.explicitFlags.add("withHooks");
     } else if (a === "--yes" || a === "-y") {
       opts.yes = true;
     } else if (a === "--dry-run") {
@@ -169,9 +179,20 @@ function runList() {
   }
 }
 
+function findChromeDevToolsActivePort() {
+  const home = homedir();
+  const candidates =
+    process.platform === "win32"
+      ? [join(process.env.LOCALAPPDATA || join(home, "AppData", "Local"), "Google", "Chrome", "User Data", "DevToolsActivePort")]
+      : process.platform === "darwin"
+        ? [join(home, "Library", "Application Support", "Google", "Chrome", "DevToolsActivePort")]
+        : [join(home, ".config", "google-chrome", "DevToolsActivePort"), join(home, ".config", "chromium", "DevToolsActivePort")];
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
 function runDoctor(scope, projectDir) {
   const skills = listAvailableSkills();
-  console.log(`\nEnvironment Doctor | OS: ${process.platform} (${process.arch}) | Scope: ${scope}\n`);
+  console.log(`\nEnvironment Doctor | OS: ${process.platform} (${process.arch}) | Node: ${process.version} | Scope: ${scope}\n`);
   for (const t of resolveTargetDirs("all", scope, projectDir)) {
     const installed = skills.filter((id) => existsSync(join(t.dir, id, "SKILL.md")));
     console.log(`[${t.name}] ${t.dir}`);
@@ -184,6 +205,20 @@ function runDoctor(scope, projectDir) {
       hasFile && readFileSync(r.file, "utf8").includes("basui-agent-skills:workflow:start");
     console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow rules active" : hasFile ? "file exists, no workflow block" : "not created"})`);
   }
+  const { snowHome, geminiConfigHome } = resolveGlobalHomes();
+  const hookPath =
+    scope === "global"
+      ? join(snowHome, "hooks", "snow-workflow-hook.mjs")
+      : join(projectDir, ".snow", "hooks", "snow-workflow-hook.mjs");
+  const mcpConfigPath = join(geminiConfigHome, "mcp_config.json");
+  const hasChromeMcp =
+    existsSync(mcpConfigPath) && readFileSync(mcpConfigPath, "utf8").includes("chrome-devtools");
+  const activePort = findChromeDevToolsActivePort();
+
+  console.log("\n[Native Integrations]");
+  console.log(`  Snow workflow hook : ${existsSync(hookPath) ? `installed (${hookPath})` : "not installed (run install --with-hooks)"}`);
+  console.log(`  Antigravity MCP    : ${hasChromeMcp ? "chrome-devtools configured" : "chrome-devtools not found in mcp_config.json (see templates/mcp_config.recommended.json)"}`);
+  console.log(`  Chrome DevTools    : ${activePort ? `DevToolsActivePort active (${activePort})` : "not detected (enable chrome://inspect/#remote-debugging for --autoConnect)"}`);
   console.log("");
 }
 
@@ -299,6 +334,7 @@ async function main() {
     projectDir: opts.projectDir,
     skills: opts.skills,
     withRules: opts.withRules,
+    withHooks: opts.withHooks,
     dryRun: opts.dryRun,
   });
 
