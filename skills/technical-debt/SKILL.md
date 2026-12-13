@@ -1,14 +1,26 @@
 ---
 name: technical-debt
-description: Use when prioritizing maintenance work or investigating long-term architecture drift.
+description: Use to prioritize maintenance work from recurring defects, change friction or architecture drift. Produce evidence, a small intervention and a follow-up measure.
 ---
 
 # Technical Debt
 
-1. Choose a history window and compare similar modules. Exclude generated files, bulk formatting and vendored changes. Account for moves when counting repeat edits.
+Compare similar modules over a stated history window. Follow moves, exclude generated and vendored files, separate mass formatting and sample the actual changes. Mark an incomplete history. Confirm a recurring cost before classifying a defect as debt.
 
-2. Combine change frequency with verified defects, ownership churn, dependency impact, delivery delays and missing tests. Check sample commits before treating a keyword match as a defect.
+## Attribute the cost
 
-3. Rank candidates by expected impact, confidence and effort. Preserve separate severity and frequency signals so infrequent high-impact failures stay visible. Explain uncertain estimates.
+Classify the source as code, boundary, test, dependency, documentation or operational friction. Link a concrete consequence to a change or incident. Several files changing together can reflect normal feature work. Check whether the same rule had to be rediscovered or fixed in multiple places.
 
-4. For each priority item propose the smallest reversible improvement, responsible boundary and a measurable follow-up such as fewer repeat fixes per change. Keep unrelated cleanup outside the current task.
+| Sample evidence | Interpretation | Smallest useful next action |
+| --- | --- | --- |
+| 40 edits, all generated snapshots | Churn alone is a weak signal | Inspect the generator and failed upgrades |
+| 3 of 8 pricing changes repeated the same rounding fix | Two implementations carry one rule | Characterize the shared behavior and migrate one caller |
+| One failed restore with no tested recovery path | Rare event with high impact | Rehearse restore on isolated data and measure time to recovery |
+
+## Compare options
+
+Estimate avoidable cost per occurrence, frequency, implementation effort and confidence separately. For example, two verified hours lost per week against eight hours of work suggests four weeks to break even only if the change removes all that cost. Include a partial-saving estimate. Escalate severe reliability or data risks separately.
+
+For each priority item name the owner, evidence, uncertainty, reversible first change and reassessment point. Compare repeat fixes per relevant change over a similar subsequent window. Defer low-confidence cleanup until another occurrence supplies evidence.
+
+See [Anthropic Tech Debt](https://github.com/anthropics/knowledge-work-plugins/blob/main/engineering/skills/tech-debt/SKILL.md) for categories and prioritization criteria.

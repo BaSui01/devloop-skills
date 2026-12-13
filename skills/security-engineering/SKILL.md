@@ -1,14 +1,27 @@
 ---
 name: security-engineering
-description: Use when implementing or reviewing access control, tenant isolation or sensitive data handling.
+description: Use to design or review authorization, tenant isolation and sensitive data handling. Verify the intended policy with isolated synthetic fixtures and document gaps.
 ---
 
 # Security Engineering
 
-1. Map trusted identity, resource ownership, permitted actions and server-side enforcement. Treat caller-provided tenant identifiers as claims requiring verification.
+Identify the protected operation and data, policy source, authenticated principal, resource owner, trusted scope and side effects. Mark every handoff where one component relies on another's decision. Derive permissions from the established policy. Treat caller-supplied organization or role fields as claims.
 
-2. Build a policy matrix covering allowed roles, absent identity, wrong owner, wrong tenant and revoked access. Check list, detail, export, cache and asynchronous consumers affected by the change.
+## Work through a policy change
 
-3. Use synthetic principals and isolated fixtures to test permitted and rejected operations. Assert the expected response, absence of unauthorized mutations and absence of sensitive data in logs and error payloads.
+For an export limited to current organization administrators, distinguish permission to request, execute and retrieve. Establish whether a queued request should use a snapshot or current permissions. Check the revocation rule before choosing. Use synthetic identities in isolated tests.
 
-4. Record the policy source, tested boundaries and residual gaps without retaining secrets or real user records.
+| Condition | Expected observation under a current-access policy |
+| --- | --- |
+| Eligible member with export permission | The file contains only permitted columns and rows from that organization |
+| Signed out or wrong organization | The documented denial occurs with no job or file created |
+| Permission revoked before execution | The worker follows the denial path before reading protected data |
+| Permission revoked after generation | Retrieval rechecks access and cached content stays isolated |
+
+For each applicable case verify the handler or service that owns the decision. Trace list counts, detail reads, caches, background jobs and download routes. A disabled button alone cannot prove enforcement. Check that the same policy covers alternate callers and retries.
+
+## Minimize retained data
+
+Allowlist returned fields. Keep credentials, raw exports and private identifiers out of diagnostic output. Compare success and denial telemetry using synthetic markers. Report the rule, enforcement point and verified effects. If the authoritative policy is missing, describe the unresolved behavior and avoid inventing access grants.
+
+Related practice — [Addy Osmani’s security guidance](https://github.com/addyosmani/agent-skills/blob/main/skills/security-and-hardening/SKILL.md) on identifying assets and trust boundaries.

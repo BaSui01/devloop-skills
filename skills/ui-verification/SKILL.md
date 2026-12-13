@@ -1,6 +1,6 @@
 ---
 name: ui-verification
-description: Use when a rendered interface looks wrong or must be proven correct. Check misalignment, overflow, spacing, color, typography, responsive breakpoints, z-index, flicker, layout shift, blank areas, or "it does not match the design". Captures a baseline, measures real geometry with getBoundingClientRect and getComputedStyle, checks console and network, applies the smallest CSS or component change, then re-measures and re-screenshots the same path. Not for backend logic or copy-only edits.
+description: Use when proving or diagnosing a rendered UI, including layout, overflow, focus, hit targets, themes and visual regressions. Compare measurements on the same path. Keep verification-only requests read-only. Skip copy-only edits and backend defects.
 allowed-tools:
   - filesystem-read
   - filesystem-replace_edit
@@ -21,9 +21,9 @@ allowed-tools:
 
 # UI Verification
 
-For a local page with a trusted reference, use `devloop-skills visual capture` before editing and `devloop-skills visual compare` after editing. Match viewports, themes and actions. Report diffs and unresolved runtime issues.
+For supported loopback pages with a trusted reference and permission to save artifacts, use `devloop-skills visual capture` before editing and `devloop-skills visual compare` after editing. Match viewports, themes and actions. Report diffs and unresolved runtime issues.
 
-Goal: turn "looks wrong" into a measured difference, fix the layer that causes it, and prove the fix on the same viewport and path. Numbers first, screenshots second, opinions never.
+Goal: turn "looks wrong" into a measured difference, fix the layer that causes it, and prove the fix on the same viewport and path. For an audit, stop after documenting the finding.
 
 ## When not to use
 
@@ -36,31 +36,16 @@ Goal: turn "looks wrong" into a measured difference, fix the layer that causes i
 For new screens, use `design-system` to identify the active reference and intended differences. Capture the reference in place of a pre-existing target, then compare the implemented screen at matching viewports and states. A read-only verifier reports findings to the owner without applying fixes.
 
 - Record the URL, viewport size, device scale and the exact selector that shows the problem.
-- Take a screenshot before touching anything; keep the path.
+- Capture the original state when allowed. Use synthetic data and keep the artifact path.
 - Reproduce the state: the same interaction, scroll position and data that exposes the issue. A defect that only appears after an async load needs that load in the path.
 
 ## 2. Measure
 
-Use `browser-evaluate` and return numbers, not adjectives:
+Wait for the intended state, including fonts or data when relevant. Inspect the rendered page before choosing a unique target. Use a stable role and accessible name for interaction, then scope a CSS selector for geometry.
 
-```js
-const el = document.querySelector("<selector>");
-const r = el.getBoundingClientRect();
-const s = getComputedStyle(el);
-return {
-  rect: { x: r.x, y: r.y, width: r.width, height: r.height },
-  overflowX: el.scrollWidth > el.clientWidth,
-  display: s.display,
-  flex: s.flex,
-  gap: s.gap,
-  padding: s.padding,
-  margin: s.margin,
-  position: s.position,
-  zIndex: s.zIndex,
-  font: s.font,
-  lineHeight: s.lineHeight,
-};
-```
+- With Playwright, import [measureTarget](scripts/measure.mjs) from this skill and pass the function and selector separately, e.g. `await page.evaluate(measureTarget, "#save")`. With a browser evaluation tool use the same function body in the active document.
+- If the match count differs from one, refine the selector or reproduce the missing state. Compare page and element overflow separately. A center hit is one sample. Confirm actionability with real interaction when permitted.
+- For focus walks, overlays, intentional scroll regions and visual CLI recipes, read [browser probes](references/browser-probes.md).
 
 Compare against the design token, the sibling element, or the stated requirement. State which number is wrong and by how much.
 
@@ -82,7 +67,7 @@ Pick the first layer that actually disagrees, not the last one you can edit:
 
 Read the real stylesheet or component source before editing; do not add `!important` to mask an unknown cascade.
 
-## 5. Fix
+## 5. Fix when requested
 
 - Change the smallest thing that corrects the measured value, in the owning component or stylesheet.
 - Do not restyle unrelated elements, reformat the file, or replace a shared component for one screen.
@@ -105,4 +90,4 @@ Read the real stylesheet or component source before editing; do not add `!import
 
 URL, viewport, selector, the wrong number and its expected value, the layer, the changed files, before/after screenshots, console and network result, and any breakpoint still unverified.
 
-Use visual repair with --css and the same baseline recipe for an isolated CSS deviation. Preview, check the selector and apply only within the authorized scope. Verify the new screenshot and rollback result.
+For authorized changes only, use visual repair with --css and the same baseline recipe for an isolated CSS deviation. Preview, check the selector and apply only within the authorized scope. Verify the new screenshot. If the comparison fails, check the rollback result.

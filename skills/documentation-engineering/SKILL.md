@@ -1,14 +1,22 @@
 ---
 name: documentation-engineering
-description: Use when changing user-facing documentation, reviewing examples or reconciling stale instructions with a release.
+description: Use to write or reconcile user instructions, verify examples or address documentation drift across locales, generated output and shipped versions.
 ---
 
 # Documentation Engineering
 
-1. Identify the reader, supported version and expected outcome. Trace documented flags, defaults and paths to the actual entry point and installed artifact. Separate development-only instructions.
+Identify the reader, installed version, starting state and outcome. Choose the form that helps the reader finish. Give a first-time user one working path, put exact flags and defaults in reference material, and put the reasoning for a durable decision in the project's decision record.
 
-2. Find duplicate instructions in other languages, templates and generated pages. Edit the maintained source and preserve manual sections when regenerating.
+## Resolve drift
 
-3. Check links and anchors. Exercise the shortest documented success path and a common failure in a fresh temporary project. Inspect commands before execution and substitute synthetic values for credentials.
+1. Follow a claimed command from its public entry point to the parser, default resolution, effect and error path. Check the distributed artifact. A help example can be newer than the latest release.
+2. Locate the maintained source, generated copies, translations and linked examples. Fix the source before regenerating. Preserve handwritten sections and historical claims about old versions.
+3. For each behavior change, check prerequisites, command, working directory, side effects, visible success and recovery. Use synthetic input and remove private output from examples.
 
-4. Report which examples ran, which depend on unavailable services, and any remaining version-specific limitations. Keep historical changelog entries accurate for their release.
+## Rehearse with a reader's environment
+
+An install guide can succeed inside a checkout because a local executable or a generated file is present. Install the packaged artifact into an empty temporary consumer and run the documented entry point from there. Verify the claimed output, then omit one prerequisite and check the recovery instructions. Inspect side effects first. Use local substitutes for external actions and disclose the substitution.
+
+Check links and anchors from the rendered page, including case, punctuation and locale-specific paths. Compare both language versions for defaults and scope. Report tested versions, examples exercised and any unavailable platforms. Label a future-only feature with its actual availability.
+
+See [Documentation and ADRs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md) for matching existing conventions and identifying drift.

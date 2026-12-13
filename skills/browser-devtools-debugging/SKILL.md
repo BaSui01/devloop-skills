@@ -1,7 +1,6 @@
 ---
 name: browser-devtools-debugging
-description: Use when debugging live web applications, React component trees, console/network failures, authentication cookies, LCP performance, or memory leaks using Chrome DevTools MCP, React DevTools, or Playwright.
-enable: true
+description: Use for live browser failures, missing requests, stale React state, streaming interruptions, slow interactions, LCP or retained memory. Use ui-verification for a purely visual mismatch.
 allowed-tools:
   - browser-create
   - browser-navigate
@@ -12,35 +11,18 @@ allowed-tools:
   - filesystem-read
 ---
 
-# Browser & React DevTools Debugging
+# Browser DevTools Debugging
 
-Goal: diagnose live runtime issues in real browsers with concrete network, console, React state, and performance trace evidence rather than guessing from source code alone.
+## Establish a clean reproduction
 
-## Native Tooling by Agent
+1. Identify the affected tab, frame, route, build, identity class and action. Keep the user's session intact. Use an isolated fixture for state-changing reproduction. If no browser can reach the page, give source findings and state the missing runtime evidence.
+2. Check the available tools. For Chrome DevTools MCP, list pages and target the correct page using the installed tool schema. With Snow browser tools or Playwright, bind the corresponding tab and frame. Take a fresh accessibility snapshot for controls and a screenshot for appearance. Refresh element handles after navigation or remount.
+3. Start collecting console and network evidence before the action. Reproduce once with normal cache settings. Wait for a specific UI outcome or request. Distinguish background traffic and errors present before the action.
 
-- **Antigravity**: `chrome-devtools` MCP (`list_pages`, `new_page`, `navigate_page`, `take_snapshot`, `take_screenshot`, `list_console_messages`, `list_network_requests`, `get_network_request`, `get_css_styles`, `evaluate_script`, `performance_start_trace`, `performance_stop_trace`).
-- **Snow App**: inspect available browser-tab, browser-page, browser-interact, browser-inspect and browser-devtools actions.
-- **Snow CLI**: `browser-create`, `browser-navigate`, `browser-evaluate`, `browser-screenshot`, `browser-devtools` (`console`, `network`, `trace`).
-- **Codex**: Chrome DevTools MCP tools, Playwright (`npx playwright`), or `agent-react-devtools` CLI when installed.
+## Find the first disagreement
 
-## 1. Console & Network Triage
+- For requests, cookies, stale data or reconnects, use [the event timeline](references/runtime-triage.md). Link a single interaction to its request, response and next render.
+- If the response is correct but the view is stale, check the active component, key, provider, cache identity and state transitions in React DevTools when available. DOM text alone cannot establish the hook state.
+- For slow loads, clicks or memory growth, select the corresponding recording in the same guide. Scope large traces to the failing interval.
 
-- Always reproduce the failing user flow in the live app first, then inspect:
-  - **Console**: uncaught exceptions, React hydration/key warnings, failed dynamic imports, CORS/CSP blocks.
-  - **Network**: non-2xx responses, stalled requests, missing CSRF/Auth headers, `Set-Cookie` `SameSite`/`Secure`/`Path` mismatches, and oversized payloads.
-- For SSE/WebSocket streams, verify connection upgrade status, heartbeat frames, and clean reconnect/cancel behavior.
-
-## 2. React Component & State Inspection
-
-- When DOM behavior diverges from expected props/state:
-  - Use React DevTools (`agent-react-devtools` if available) or runtime inspection to check the active component tree, props, and hook state.
-  - Verify whether stale closures, missing `key` props, or duplicate context providers are causing unexpected state resets or skipped re-renders.
-
-## 3. Performance, LCP & Memory Leaks
-
-- **Slow render / LCP**: record a performance trace (`performance_start_trace` -> reload/interact -> `performance_stop_trace`), separate TTFB vs resource load vs render-blocking CSS/JS vs main-thread long tasks.
-- **Memory growth**: take before/after heap snapshots around repeated open/close or navigation cycles; look for detached DOM nodes, uncleaned event listeners, or unclosed observers/intervals.
-
-## 4. Output
-
-- State the exact URL, reproduction steps, failing network request or console error (with status/message), root cause in source code, applied fix, and post-fix live verification result.
+Replay the same path after an authorized fix. For diagnosis only, stop at the finding. Report the sanitized route, steps, earliest divergent observation, source location, evidence for or against the hypothesis and any missing check. Exclude cookie values, credentials and raw payloads.

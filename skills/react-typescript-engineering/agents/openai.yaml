@@ -1,6 +1,6 @@
 interface:
   display_name: "React & TypeScript Engineering"
-  short_description: "Use when writing, reviewing, or refactoring React 19, TypeScript, Vite, or pnpm monorepo frontend code to enforce strict type safety, eli..."
-  default_prompt: "Use the $react-typescript-engineering skill for this task."
+  short_description: "Trace React data flow, types and render costs"
+  default_prompt: "Use $react-typescript-engineering to inspect the typed client, data dependencies and component state, then verify the affected flow."
 policy:
   allow_implicit_invocation: true

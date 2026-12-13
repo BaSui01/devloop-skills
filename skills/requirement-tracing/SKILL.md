@@ -1,14 +1,28 @@
 ---
 name: requirement-tracing
-description: Use when a task spans several acceptance criteria or a completion claim needs an evidence audit.
+description: Use when several acceptance criteria need implementation and verification evidence, or when auditing a completion claim. Preserve explicit exclusions and distinguish blocked from failed checks.
 ---
 
 # Requirement Tracing
 
-1. Split compound requests into observable outcomes. Preserve explicit constraints and exclusions. Give each outcome a stable ID and note which user statement or contract establishes it.
+Split compound requests into observable outcomes. Give each one an ID, a source in the request or contract and an owner in the implementation. Keep exclusions as constraints. Resolve ambiguous product intent before treating one interpretation as accepted.
 
-2. For new tracked tasks pass repeatable `--accept` criteria to `devloop-skills task start`. Use `--require` for named artifacts. For existing tasks read `task status` and maintain any additional mapping alongside the original scope.
+## Map each claim to a discriminating check
 
-3. Trace each ID to the owning implementation and a check of its effect. For an export, inspect downloaded content and access restrictions. A visible button only proves rendering.
+For “export only selected rows and exclude restricted fields”, seed 84 matches with 3 selected and a known synthetic value in a restricted column.
 
-4. After passing checks attach required artifacts with `task receipt <id> --evidence <path>`. Recheck affected rows after edits. Supply observations in criterion order at completion and keep missing or contradicted evidence visibly open.
+| ID | Owner | Evidence | Insufficient proof |
+| --- | --- | --- | --- |
+| R1 selection | Selection state and export query | Parse the generated file and compare exact selected IDs and multiplicity | Three rows without matching identities |
+| R2 projection | Export serializer | Check the allowed header set and absence of the restricted value | Column hidden in the UI |
+| R3 access, if required by policy | Download handler | Another scope receives the expected denial and no file | Disabled download button |
+
+Keep the smallest useful matrix. Include a status and evidence location for each row. A failed check contradicts a claim. A blocked check leaves it open. A valid earlier run can become stale when the serializer, query or fixture changes.
+
+## Use tracked tasks when applicable
+
+For a new tracked task, pass one `--accept` per outcome to `devloop-skills task start`. Use `--require` for actual artifacts. For existing work read `devloop-skills task status` and preserve the original scope. Keep a read-only audit in the report.
+
+Inspect required files before attaching them with `devloop-skills task receipt <id> --evidence <path>`. Supply the completion observations in criterion order using repeated `--evidence` values. Recheck affected rows after the last edit and leave missing evidence explicit.
+
+See [Spec-Driven Development](https://github.com/addyosmani/agent-skills/blob/main/skills/spec-driven-development/SKILL.md) for mapping objectives and constraints to verification.

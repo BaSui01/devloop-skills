@@ -1,18 +1,20 @@
 ---
 name: design-system
-description: Use before building or extending a screen to match an existing design system. Select reference screens, reusable components, themes and interaction states. Use ui-verification to diagnose or measure a rendered defect.
+description: Use before adding or extending a screen to select a maintained reference, map components and tokens, and define interaction states. For measuring a rendered defect use ui-verification.
 ---
 
 # Design System
 
-On a reachable local application, capture an agreed reference with `devloop-skills visual capture --name orders --url http://localhost:3000/orders`. Compare with `visual compare` using the same options, or add `--reference-url` for a same-origin peer. Inspect geometry, theme and pixel reports. Use separate named baselines with --click and --wait for meaningful UI states. Do not refresh a baseline merely to silence a difference.
+Start with the task the screen supports, its audience and real content. Check the supplied reference, active route and imports before treating a screenshot, component story or generated inventory as canonical. Use `.agents/rules/design-system.md` when present. Refresh an outdated inventory with `devloop-skills design` within the project scope.
 
-Read `.agents/rules/design-system.md` if present. Run `devloop-skills design` when a project scan is authorized and the design inventory needs rebuilding. Validate token names and component usage in the active theme and module.
+## Choose the pattern
 
-1. Prefer a user-supplied reference, then an active sibling route with a similar task and audience. Check imports, route registration and deprecations. For a new screen without a sibling, compose existing primitives using the project's documented layout and interaction rules.
-2. Trace each visible region to its source component and variant. Inspect actual values for theme colors, typography, spacing, radii, shadows, icons, motion and breakpoints. Distinguish semantic tokens from raw computed values. Prefer the token, including its dark theme override.
-3. Map the interaction states that apply. Include focus and keyboard order, loading, empty data, error and retry, permission denial, long translations and narrow layouts. Preserve the sibling's pagination, validation and feedback patterns where consistent with the feature.
-4. Share a short design brief with the implementer and verifier. Name the reference route, component imports, token sources, states and intended differences. Avoid a new component library or local token set when the project already covers the need.
-5. Use `ui-verification` to compare reference and target at matching viewports with equivalent data. Capture screenshots, geometry and console/network evidence. Test a narrow layout and any affected theme. Report missing runtime access separately from source-level observations.
+- **Existing surface** — find the closest active sibling with the same job, density and navigation. Check whether it is being replaced. Prefer the user's explicit direction for intended differences.
+- **Conflicting patterns** — trace the imported variant, token alias chain and actual theme overrides. Use [the reference comparison](references/screen-map.md) to separate deliberate variation from accidental drift.
+- **New surface** — choose structure from the primary action and realistic data. Reuse primitives and type scales before introducing a variant. When no pattern exists, explain the hierarchy and the one visual choice tied to this product. Keep unresolved product choices visible.
 
-When multiple designs are active, prefer the owning module's current pattern. Ask only when evidence cannot settle a consequential product choice.
+## Specify what carries across
+
+Map each region to component, variant, token source, content constraints and behavior. Cover focus order, keyboard dismissal, waiting, empty, denied, failed and retry paths where applicable. Define what changes on a narrow viewport, in another theme and with longer labels. Preserve the module's pagination and validation semantics.
+
+Share the route, reusable imports, exceptions and measurable checks with the implementer. Use `ui-verification` for the same state at matching viewports. Mark any token or state inferred only from source. A new component library or a global token change needs evidence beyond a single mismatched screen.
