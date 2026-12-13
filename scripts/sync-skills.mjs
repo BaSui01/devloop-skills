@@ -31,6 +31,7 @@ export function parseArgs(argv) {
     dryRun: false,
     withRules: false,
     withHooks: false,
+    withAgents: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -53,6 +54,8 @@ export function parseArgs(argv) {
       opts.withRules = true;
     } else if (arg === "--with-hooks") {
       opts.withHooks = true;
+    } else if (arg === "--with-agents") {
+      opts.withAgents = true;
     } else if (arg === "--dry-run") {
       opts.dryRun = true;
     } else if (arg === "-h" || arg === "--help") {
@@ -80,6 +83,7 @@ Options:
   --skills <a,b,c>                        Comma-separated skill names (default: all)
   --with-rules                            Idempotently inject closed-loop workflow rules into agent rule files
   --with-hooks                            Install Snow App workflow hook script (snow-workflow-hook.mjs)
+  --with-agents                           Install Codex native custom subagents (.toml) into ~/.codex/agents or .codex/agents
   --dry-run                               Print planned actions without writing
   -h, --help                              Show help
 `);
@@ -212,6 +216,28 @@ export function syncHooks(target, scope, projectDir, dryRun) {
   console.log(`  installed (snow): ${destFile}`);
 }
 
+export function syncCodexAgents(target, scope, projectDir, dryRun) {
+  if (target !== "all" && target !== "codex") return;
+  const srcDir = join(repoRoot, "templates", "codex-agents");
+  if (!existsSync(srcDir)) return;
+  const { codexHome } = resolveGlobalHomes();
+  const destDir = scope === "global" ? join(codexHome, "agents") : join(projectDir, ".codex", "agents");
+  const files = readdirSync(srcDir).filter((f) => f.endsWith(".toml")).sort();
+  console.log(`\n[codex-agents] -> ${destDir}`);
+  if (!dryRun) {
+    mkdirSync(destDir, { recursive: true });
+  }
+  for (const file of files) {
+    const dest = join(destDir, file);
+    if (dryRun) {
+      console.log(`  would install: ${file}`);
+      continue;
+    }
+    cpSync(join(srcDir, file), dest);
+    console.log(`  installed (codex): ${file}`);
+  }
+}
+
 export function syncRules(target, scope, projectDir, dryRun) {
   const tplPath = join(repoRoot, "templates", "GLOBAL_RULES.md");
   if (!existsSync(tplPath)) return;
@@ -282,6 +308,9 @@ export function syncSkills(opts) {
   }
   if (opts.withHooks) {
     syncHooks(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+  }
+  if (opts.withAgents) {
+    syncCodexAgents(opts.target, opts.scope, opts.projectDir, opts.dryRun);
   }
 }
 

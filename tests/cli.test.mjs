@@ -53,6 +53,7 @@ test("global sync with rules and hooks is idempotent across isolated homes", () 
       skills: null,
       withRules: true,
       withHooks: true,
+      withAgents: true,
       dryRun: false,
     };
 
@@ -63,6 +64,8 @@ test("global sync with rules and hooks is idempotent across isolated homes", () 
     assert.ok(existsSync(join(process.env.SNOW_HOME, "hooks", "snow-workflow-hook.mjs")));
     assert.ok(existsSync(join(process.env.GEMINI_CONFIG_DIR, "skills", "modern-web-guidance", "SKILL.md")));
     assert.ok(existsSync(join(process.env.CODEX_HOME, "skills", "backend-engineering", "agents", "openai.yaml")));
+    assert.ok(existsSync(join(process.env.CODEX_HOME, "agents", "researcher.toml")));
+    assert.ok(existsSync(join(process.env.CODEX_HOME, "agents", "reviewer.toml")));
 
     for (const ruleFile of [
       join(process.env.SNOW_HOME, "ROLE.md"),
@@ -93,12 +96,14 @@ test("project scope installs .snow, .agents/skills, AGENTS.md, and .agents/rules
       skills: new Set(["grilling", "plan-execute"]),
       withRules: true,
       withHooks: true,
+      withAgents: true,
       dryRun: false,
     });
 
     assert.ok(existsSync(join(project, ".snow", "skills", "grilling", "SKILL.md")));
     assert.ok(existsSync(join(project, ".snow", "hooks", "snow-workflow-hook.mjs")));
     assert.ok(existsSync(join(project, ".agents", "skills", "plan-execute", "SKILL.md")));
+    assert.ok(existsSync(join(project, ".codex", "agents", "implementer.toml")));
     assert.ok(existsSync(join(project, "AGENTS.md")));
     assert.ok(existsSync(join(project, ".agents", "rules", "devloop-workflow.md")));
   } finally {

@@ -84,6 +84,7 @@ Options:
   --project <path>                        Project directory when --scope project
   --with-rules / --no-rules               Inject closed-loop workflow rules (default: --with-rules)
   --with-hooks / --no-hooks               Install Snow App workflow hook script (default: --with-hooks)
+  --with-agents / --no-agents             Install Codex native .toml subagents (default: --with-agents)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
   -v, --version                           Show version
@@ -108,6 +109,7 @@ function parseCliArgs(argv) {
     projectDir: process.cwd(),
     withRules: true,
     withHooks: true,
+    withAgents: true,
     yes: false,
     dryRun: false,
     explicitFlags: new Set(),
@@ -150,6 +152,12 @@ function parseCliArgs(argv) {
     } else if (a === "--no-hooks") {
       opts.withHooks = false;
       opts.explicitFlags.add("withHooks");
+    } else if (a === "--with-agents") {
+      opts.withAgents = true;
+      opts.explicitFlags.add("withAgents");
+    } else if (a === "--no-agents") {
+      opts.withAgents = false;
+      opts.explicitFlags.add("withAgents");
     } else if (a === "--yes" || a === "-y") {
       opts.yes = true;
     } else if (a === "--dry-run") {
@@ -205,11 +213,15 @@ function runDoctor(scope, projectDir) {
       hasFile && readFileSync(r.file, "utf8").includes("basui-agent-skills:workflow:start");
     console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow rules active" : hasFile ? "file exists, no workflow block" : "not created"})`);
   }
-  const { snowHome, geminiConfigHome } = resolveGlobalHomes();
+  const { snowHome, geminiConfigHome, codexHome } = resolveGlobalHomes();
   const hookPath =
     scope === "global"
       ? join(snowHome, "hooks", "snow-workflow-hook.mjs")
       : join(projectDir, ".snow", "hooks", "snow-workflow-hook.mjs");
+  const codexAgentsDir =
+    scope === "global" ? join(codexHome, "agents") : join(projectDir, ".codex", "agents");
+  const codexAgentNames = ["researcher.toml", "implementer.toml", "browser-verifier.toml", "reviewer.toml"];
+  const installedCodexAgents = codexAgentNames.filter((f) => existsSync(join(codexAgentsDir, f)));
   const mcpConfigPath = join(geminiConfigHome, "mcp_config.json");
   const hasChromeMcp =
     existsSync(mcpConfigPath) && readFileSync(mcpConfigPath, "utf8").includes("chrome-devtools");
@@ -217,6 +229,7 @@ function runDoctor(scope, projectDir) {
 
   console.log("\n[Native Integrations]");
   console.log(`  Snow workflow hook : ${existsSync(hookPath) ? `installed (${hookPath})` : "not installed (run install --with-hooks)"}`);
+  console.log(`  Codex .toml agents : ${installedCodexAgents.length}/${codexAgentNames.length} (${codexAgentsDir})`);
   console.log(`  Antigravity MCP    : ${hasChromeMcp ? "chrome-devtools configured" : "chrome-devtools not found in mcp_config.json (see templates/mcp_config.recommended.json)"}`);
   console.log(`  Chrome DevTools    : ${activePort ? `DevToolsActivePort active (${activePort})` : "not detected (enable chrome://inspect/#remote-debugging for --autoConnect)"}`);
   console.log("");
@@ -335,6 +348,7 @@ async function main() {
     skills: opts.skills,
     withRules: opts.withRules,
     withHooks: opts.withHooks,
+    withAgents: opts.withAgents,
     dryRun: opts.dryRun,
   });
 
