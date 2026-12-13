@@ -503,7 +503,7 @@ async function main() {
       try {
         const { initializeProjectRuntime } = await import("../dist/cli/v1-commands.js");
         const runtimeInit = initializeProjectRuntime(opts.projectDir);
-        console.log(`  v1.0.0 runtime: SQLite schema v${runtimeInit.schemaVersion} ready (${runtimeInit.dbPath})`);
+        console.log(`  v${readPackageVersion()} runtime: SQLite schema v${runtimeInit.schemaVersion} ready (${runtimeInit.dbPath})`);
       } catch (err) {
         if (err?.code !== "ERR_MODULE_NOT_FOUND") throw err;
       }

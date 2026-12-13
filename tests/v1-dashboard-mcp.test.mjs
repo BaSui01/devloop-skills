@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startDashboard } from "../dist/dashboard.js";
@@ -31,7 +31,7 @@ test("MCP v1.0 server registers new telemetry, queue, evolution & self-inspect t
   assert.equal(res.status, 0, res.stderr);
   const lines = res.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
   const initResp = lines.find((l) => l.id === 1);
-  assert.equal(initResp.result.serverInfo.version, "1.0.0");
+  assert.equal(initResp.result.serverInfo.version, JSON.parse(readFileSync("package.json", "utf8")).version);
   const listResp = lines.find((l) => l.id === 2);
   const toolNames = listResp.result.tools.map((tool) => tool.name);
   for (const expected of [

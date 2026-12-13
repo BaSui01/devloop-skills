@@ -4,6 +4,22 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- A source checkout can now check coverage for all 36 skills offline and compare two revisions with Codex on 36 engineering scenarios and four unrelated requests. See [the evaluation guide](https://github.com/BaSui01/devloop-skills/tree/v1.1.0/evals/skills).
+- Seven guides cover Go and Spring Boot transactions, task recovery, concurrent approvals, intermittent failures, skill installation and parallel work.
+
+### Changed
+
+- Updated the remaining 14 skills with community references and concrete decision examples. Retry tests now cover a second independent write as well as duplicate suppression.
+
+### Fixed
+
+- The CLI, MCP server and newly created task records use the installed package version.
+- Shortened the Codex metadata for backend engineering, decision notes and retrospectives, and removed incompatible frontmatter.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

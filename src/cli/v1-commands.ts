@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { AutonomyCoordinator } from "../autonomy/coordinator.js";
 import { BudgetManager, listCostRecords } from "../budgeting/manager.js";
 import { loadConfig, migrateConfigObject, saveGlobalConfig, saveProjectConfig } from "../core/config.js";
+import { DEVLOOP_VERSION } from "../core/types.js";
 import { CrossProjectTransferManager } from "../cross-project/transfer.js";
 import { CanaryReleaseManager } from "../deployment/canary.js";
 import { PromotionManager } from "../deployment/manager.js";
@@ -63,8 +64,8 @@ export function initializeProjectRuntime(projectDir: string, options: { devloopH
     if (!kernel.readState().stableVersionId) {
       const repoRoot = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
       kernel.registerVersion({
-        versionId: "v1.0.0-initial",
-        versionTag: "1.0.0",
+        versionId: `v${DEVLOOP_VERSION}-initial`,
+        versionTag: DEVLOOP_VERSION,
         sourceRoot: repoRoot,
         markStable: true,
         generation: 0,
@@ -137,7 +138,7 @@ export async function runV1Command(rawCommand: string, args: string[]): Promise<
         const generations = new MetaEvolutionEngine().listGenerations(storage, 10);
         outputResult(
           {
-            version: "1.0.0",
+            version: DEVLOOP_VERSION,
             projectDir: root,
             daemon,
             recoveryKernel: kernel,

@@ -1,4 +1,5 @@
 import { acceptance, observation, limitsFor } from "../dist/execution.js";
+import { DEVLOOP_VERSION } from "../dist/core/types.js";
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -108,7 +109,7 @@ function makeTask(opts) {
   requireValue(mode !== "continuous" || opts.budget, "Continuous mode needs an explicit --budget");
   if (opts["check-digest"]) requireValue(/^[a-f0-9]{64}$/.test(opts["check-digest"]), "Invalid verification digest");
   return {
-    id: randomUUID(), version: "1.0.0", goal: opts.subject, mode,
+    id: randomUUID(), version: DEVLOOP_VERSION, goal: opts.subject, mode,
     requiredCheck: opts["check-digest"],
     phase: ["manual", "assisted"].includes(mode) ? "awaiting-approval" : "working",
     budget: number(opts.budget ?? 6, "Budget", 100), attempts: 0,

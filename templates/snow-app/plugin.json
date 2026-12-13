@@ -2,7 +2,7 @@
   "id": "com.basui.devloop",
   "name": { "default": "DevLoop", "zh-CN": "DevLoop 工程助手" },
   "description": { "default": "Find code, plan changes and inspect DevLoop evidence in a local workspace." },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "tool",
   "renderMode": "esm",
   "entry": "index.js",

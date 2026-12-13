@@ -2,6 +2,7 @@ import { evolutionReport } from "../scripts/insights.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { DEVLOOP_VERSION } from "./core/types.js";
 import { buildGraph, impact } from "../scripts/graph.mjs";
 import { inspectContext } from "../scripts/context.mjs";
 import { executeTask } from "../scripts/tasks.mjs";
@@ -33,7 +34,7 @@ const message = (data: unknown) => {
 };
 
 export function createMcp(root: string, writable = false, browser = false, gates = new Map<string, string[]>()) {
-  const server = new McpServer({ name: "devloop-skills", version: "1.0.0" });
+  const server = new McpServer({ name: "devloop-skills", version: DEVLOOP_VERSION });
   server.registerTool("evolution_report", { description: "Read local completion, retrieval and recovery metrics by version." }, async () =>
     message(evolutionReport(root))
   );

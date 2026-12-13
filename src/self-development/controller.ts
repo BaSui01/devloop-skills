@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { newId, normalizeRelPath, nowIso, sha256 } from "../core/utils.js";
+import { DEVLOOP_VERSION } from "../core/types.js";
 import { PromotionManager } from "../deployment/manager.js";
 import { createIsolatedExperimentWorkspace } from "../experiments/engine.js";
 import { PolicyEngine } from "../governance/policy-engine.js";
@@ -237,7 +238,7 @@ export class SelfDevelopmentController {
     if (!currentKernelState.stableVersionId) {
       kernel.registerVersion({
         versionId: "baseline-stable",
-        versionTag: "1.0.0-stable",
+        versionTag: `${DEVLOOP_VERSION}-stable`,
         sourceRoot: root,
         markStable: true,
         generation: 0,
@@ -343,7 +344,7 @@ export class SelfDevelopmentController {
 
       kernel.registerVersion({
         versionId,
-        versionTag: options.versionTag ?? `1.0.0-cand-${versionId.slice(0, 8)}`,
+        versionTag: options.versionTag ?? `${DEVLOOP_VERSION}-cand-${versionId.slice(0, 8)}`,
         sourceRoot: ws.workspacePath,
         markStable: false,
       });

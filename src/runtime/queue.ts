@@ -1,6 +1,6 @@
 import { newId, nowIso, stableHash } from "../core/utils.js";
 import { recordEventInStorage } from "../events/bus.js";
-import type { ExecutionMode, QueueTaskStatus } from "../core/types.js";
+import { DEVLOOP_VERSION, type ExecutionMode, type QueueTaskStatus } from "../core/types.js";
 import type { StorageHandle } from "../storage/store.js";
 
 export interface EnqueueTaskInput {
@@ -254,7 +254,7 @@ export class PersistentTaskQueue {
       `).run(
         taskId,
         storage.projectId,
-        "1.0.0",
+        DEVLOOP_VERSION,
         input.goal,
         mode,
         phase,

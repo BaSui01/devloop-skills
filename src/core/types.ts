@@ -1,4 +1,6 @@
-export const DEVLOOP_VERSION = "1.0.0";
+import { createRequire } from "node:module";
+
+export const DEVLOOP_VERSION: string = createRequire(import.meta.url)("../../package.json").version;
 
 export type QueueTaskStatus =
   | "pending"

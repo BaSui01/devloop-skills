@@ -32,7 +32,7 @@ export function loadSqliteModule(): NodeSqliteModule {
     return cachedSqlite;
   } catch (error) {
     throw new Error(
-      `DevLoop v1.0.0 requires Node.js >= 22.13 with node:sqlite support (${error instanceof Error ? error.message : String(error)})`
+      `DevLoop requires Node.js >= 22.13 with node:sqlite support (${error instanceof Error ? error.message : String(error)})`
     );
   }
 }
