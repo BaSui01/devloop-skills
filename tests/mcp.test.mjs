@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -48,7 +48,7 @@ test("Snow App plugin serves its bound project through real MCP, without activat
   assert.ok(existsSync(join(item.path,manifest.skills[0],"SKILL.md")));
   const {call,names}=await connect(t,manifest.mcpServers.devloop);
   assert.ok(names.includes("business_trace") && names.includes("project_context"));
-  assert.equal((await call("project_analyze")).root,root);
+  assert.equal((await call("project_analyze")).root,realpathSync(root));
   assert.equal(Object.keys((await call("snow_app_setup")).subAgents).length,8);
   assert.match((await call("memory_record",{text:"Unauthorised"})).error,/read-only/i);
   const pending=cli("run","Update order formatting","--host","snow-app","--scope","order.js","--","node","-v");
