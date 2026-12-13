@@ -30,7 +30,7 @@ npx devloop-skills@latest verify
 
 `init` 默认安装到当前项目，写入适用于四端的技能、工作流、角色和项目知识。可传 `--target codex`、`--target snow-cli`、`--target snow-app` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。
 
-打开新会话，让 Agent 按项目原有风格新增一个列表。它应先定位同模块正在使用的页面、组件、权限边界和失败处理，再实现并验证。完整流程及三个宿主的启用步骤见 [WORKFLOW.md](WORKFLOW.md)。
+打开新会话，让 Agent 按项目原有风格新增一个列表。它应先定位同模块正在使用的页面、组件、权限边界和失败处理，再实现并验证。完整流程及四端宿主的启用步骤见 [WORKFLOW.md](WORKFLOW.md)。
 
 ## 让 Agent 自主执行
 
@@ -52,6 +52,21 @@ npx devloop-skills@latest task status
 | `task --help` | 查看队列、角色简报、恢复、失败诊断、证据与完成操作 |
 | `run --resume --host snow-cli -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
 | `validate` | 校验技能和文档结构 |
+
+## 全局和项目规则
+
+全局只提供缺少项目入口时的默认建议。项目的 `AGENTS.md` 和 `ROLE.md` 指向同一份 `.agents/rules/devloop-workflow.md`，按需查阅。团队与模块的手写约定优先于 DevLoop 建议。个人偏好、项目约束写在受管标记之外。
+
+已有安装可先用 `devloop-skills doctor` 查看规则状态，再分别预览全局和项目变更。去掉 `--dry-run` 只同步规则，不重装技能或角色。每个项目单独执行一次项目命令。
+
+```sh
+devloop-skills sync-rules --scope global --dry-run
+devloop-skills sync-rules --scope project --dry-run
+```
+
+## 0.6.0 自主进化
+
+使用 `devloop-skills autonomy once` 挖掘本地任务，`autonomy daemon` 持续轮询，`autonomy status` 查看最近事件。这些命令需要支持 SQLite 的 Node 22.13+。技能自动提升需指定目标和两个评测器。详见[配置与限制](EVOLUTION.md)。
 
 ## 0.5.0 持续学习
 

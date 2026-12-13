@@ -22,6 +22,12 @@ devloop-skills verify
 
 Refresh the host session after installation. `doctor` reports files and local setup signals. Confirm role discovery and permissions inside the host. Each writer has a scope. The parent handles shared contracts, assigns disjoint work, integrates changes and repeats the combined checks. If a role is unavailable, its brief can guide the main agent directly.
 
+## Rule precedence and migration
+
+The user-level block supplies fallback guidance for projects without a DevLoop entry. For initialized projects, Codex and Antigravity share AGENTS.md. Both Snow hosts use the root ROLE.md. The short entries refer to the project guide and a single development workflow. Preserve personal preferences and team policies outside the managed blocks. DevLoop suggestions defer to the applicable local conventions.
+
+`init` and `install --with-rules` select the template by scope. `sync-rules` updates only the selected scope and targets. Use `--dry-run` to preview. It collapses recognized duplicates, migrates stock 0.3.0–0.4.2 content and removes a redundant DevLoop-only project .snow/ROLE.md. It preserves independent manual text. Modified or malformed blocks are reported and left in place. For these conflicts, review the file, move custom text outside a valid marker pair, and rerun the command. `sync-rules` exits nonzero if any such conflict remains.
+
 ## Build and refresh project knowledge
 
 - `analyze` and `refresh` scan supported source files and configuration. They hash complete files, reuse unchanged extractions and read the first 256 KiB per file for evidence. Generated documentation identifies paths and lines. Review candidate commands before running them. Scanning never executes them.

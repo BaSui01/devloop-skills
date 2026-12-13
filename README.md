@@ -51,6 +51,21 @@ Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antig
 | `run --resume --host snow-cli -- npm test` | Continue the current task in the same workspace with an explicit check. |
 | `validate` | Check skill metadata and documentation links. |
 
+## Rule scopes
+
+Global rules supply defaults when a project has no DevLoop entry. Project AGENTS.md and ROLE.md point to one shared workflow in .agents/rules/devloop-workflow.md. Keep team and module conventions outside managed blocks. Those conventions take precedence over DevLoop recommendations.
+
+Use `devloop-skills doctor` to check the installation. Preview each scope separately. Omit `--dry-run` to refresh managed rules without reinstalling skills or roles. Run the project command in each checkout.
+
+```sh
+devloop-skills sync-rules --scope global --dry-run
+devloop-skills sync-rules --scope project --dry-run
+```
+
+## Autonomous evolution in 0.6.0
+
+Use `devloop-skills autonomy once` to mine local task records, `autonomy daemon` to poll and `autonomy status` to inspect recent events. These commands require Node 22.13+ with SQLite. Skill promotion requires explicit targets and two evaluators. See [configuration and limitations](EVOLUTION.md).
+
 ## Evolution in 0.5.0
 
 Use [the evolution guide](EVOLUTION.md) to replay tasks, review retrieval feedback, compare host reports and evaluate skill changes. Run `devloop-skills suite` for 100 offline scenarios. Inspect 16 metrics in the dashboard. [Business policies and debt](GOVERNANCE.md) covers state transitions and audit history.

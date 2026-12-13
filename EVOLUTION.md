@@ -1,4 +1,27 @@
-# DevLoop 0.5.0 进化与验收
+# DevLoop 0.6.0 进化与验收
+
+## 本地调度
+
+在 Node 22.13+ 或 24 上使用内置 SQLite。其他命令保留原运行环境。默认每 60 秒轮询一次，用 Ctrl+C 停止，重新运行继续。调度器在前台运行，系统重启后的拉起交给进程管理器。
+
+```sh
+devloop-skills autonomy once
+devloop-skills autonomy status
+devloop-skills autonomy daemon --interval 60
+devloop-skills autonomy daemon --apply --skill code-review --judge /path/judge.mjs --holdout /path/holdout.mjs --daily 24 --observe 3
+devloop-skills autonomy daemon --source scripts/adaptive.mjs --generator /path/generate.mjs --generations 2 --judge /path/judge.mjs --holdout /path/holdout.mjs
+```
+
+默认从现有任务 JSON 增量记录已关闭任务、反馈和失败摘要，运行经验挖掘。SQLite 保存于 .agents/state，status 显示最近 30 条事件和实验。未轮询到且已经移出历史窗口的任务无法补录。追加 `--host codex -- npm test` 可每轮恢复一个 continuous 任务，沿用任务预算。审批与阻塞仍然生效。
+
+技能模式仅修改显式指定的技能源码。已确认经验可直接进入候选。两个不同任务都报告使用该技能且同一失败检查随后恢复时，也能生成固定格式的提醒。首尾两个位置分别进行两轮配对比较，主评测和保留评测每轮均需提升并提供用例。采用两组平均增益中较小值最高的候选。试用期间按后续反馈中的 skills 判断关联，出现纠正、回归或虚假完成就回滚。默认累计三个首次通过的关联任务后转为稳定，自动生成的提醒此时才写入记忆。无反馈会保持观察。复制安装需要另行同步。
+
+累计至少八次有结论的技能实验后，调度器尝试调整失败频率、历史收益和重试次数的排序权重。较早样本和最近四个保留样本上的前半数候选收益都提高才采用。再次调整需要四个新结论。回放仅反映已执行实验。
+
+源码模式从标准输入向生成器发送包含 target、before、generation、evidence、prior 的 JSON。生成器输出完整源码。评测器从 DEVLOOP_INPUT_FILE 读取输入，按下文协议输出分数和用例。胜出版本在下一轮成为基线，研究快照位于 .agents/state/research，保留当前运行源码。
+
+生成器和两个评测器均为用户提供的可信 Node 脚本，使用绝对路径，在临时目录以当前账号权限运行。每日 UTC 预算按启动前保守预留，技能一组占 16 次，源码一代占 9 次。脚本内部模型费用、任务执行预算另计。两个脚本的内容必须不同，样本独立性由评测设计保证。
+
 
 源码检出后先运行 `npm ci` 和 `npm run build`。示例使用已安装的可执行文件，在源码目录可改用 `node bin/cli.mjs`。
 

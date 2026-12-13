@@ -4,12 +4,23 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- Local SQLite evolution scheduler, task mining, daily experiment reservations, paired skill trials, observation and rollback.
+- Multi-generation source experiments with separate candidate snapshots. Adaptive team and model routing for continuous queues.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
 
 - Task histories, retrieval feedback, versioned quality metrics, skill experiments and rollback.
 - 100 offline scenarios with regression comparisons, 17 specialist skills, business state checks and debt reports.
+
+### Fixed
+
+- Split global defaults from project entries. All project hosts share one workflow document. `sync-rules` migrates stock blocks without reinstalling skills, reports edited markers and keeps handwritten rules intact.
 
 ## [0.4.2] - 2026-12-13
 
