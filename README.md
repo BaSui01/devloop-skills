@@ -1,6 +1,6 @@
 <div align="center">
 
-![Snow App Skills](assets/banner.svg)
+![DevLoop Skills](assets/banner.svg)
 
 **Small, composable agent skills with native support for [Snow App](https://github.com/MayDay-wpf/snow-app), Antigravity, and Codex.**
 

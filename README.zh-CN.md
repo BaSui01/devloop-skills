@@ -1,6 +1,6 @@
 <div align="center">
 
-![Snow App Skills](assets/banner.svg)
+![DevLoop Skills](assets/banner.svg)
 
 **面向 [Snow App](https://github.com/MayDay-wpf/snow-app)、Antigravity 与 Codex 三端原生支持的可组合 Agent 技能集。**
 
