@@ -47,10 +47,7 @@ export const antigravityAdapter = {
     if (scope === "global") {
       return [{ name: "antigravity", file: join(resolveGeminiHomes().geminiHome, "GEMINI.md") }];
     }
-    return [
-      { name: "antigravity+codex", file: join(projectDir, "AGENTS.md") },
-      { name: "antigravity-rule", file: join(projectDir, ".agents", "rules", "devloop-workflow.md") },
-    ];
+    return [{ name: "antigravity+codex", file: join(projectDir, "AGENTS.md") }];
   },
 
   extraFiles({ scope, projectDir, withAgents, repoRoot }) {

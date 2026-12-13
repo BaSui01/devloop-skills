@@ -17,12 +17,14 @@ export const snowAdapter = {
   },
 
   ruleFiles(scope, projectDir) {
-    const file =
-      scope === "global"
-        ? join(resolveSnowHome(), "ROLE.md")
-        : join(projectDir, ".snow", "ROLE.md");
-    if (scope === "global") return [{ name: "snow-cli", file }];
-    return [{ name: "snow-cli", file: join(projectDir, "ROLE.md") }, { name: "snow-cli-legacy", file }];
+    const globalFile = join(resolveSnowHome(), "ROLE.md");
+    if (scope === "global") return [{ name: "snow-cli", file: globalFile }];
+    const entries = [{ name: "snow-cli", file: join(projectDir, "ROLE.md") }];
+    const legacyFile = join(projectDir, ".snow", "ROLE.md");
+    if (resolve(legacyFile) !== resolve(globalFile)) {
+      entries.push({ name: "snow-cli-legacy", kind: "legacy", file: legacyFile });
+    }
+    return entries;
   },
 
   extraFiles({ scope, projectDir, withHooks, withAgents, repoRoot }) {

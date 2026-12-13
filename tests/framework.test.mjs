@@ -117,7 +117,7 @@ test("a bounded continuous run respects queue limits and the next approval", (t)
   task("start", "first", "--mode", "continuous", "--budget", "1");
   task("add", "second", "--mode", "continuous", "--budget", "1");
   task("add", "third", "--mode", "assisted");
-  const run = (limit) => runAgent(["--resume", "--queue", limit, "--host", "codex",
+  const run = (limit) => runAgent(["--resume", "--queue", limit, "--host", "codex", "--team", "adaptive", "--model", "fast",
     "--project", dir, "--", "node", "--version"], () => '{"devloop":"ready","evidence":[]}');
   assert.equal(run("1").task.goal, "second");
   assert.equal(run("3").task.phase, "awaiting-approval");

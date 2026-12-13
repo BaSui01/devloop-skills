@@ -76,7 +76,7 @@ test("global sync with rules and hooks is idempotent across isolated homes", () 
       join(process.env.CODEX_HOME, "AGENTS.md"),
     ]) {
       const text = readFileSync(ruleFile, "utf8");
-      const matches = text.match(/basui-agent-skills:workflow:start/g) ?? [];
+      const matches = text.match(/devloop-skills:workflow:start/g) ?? [];
       assert.equal(matches.length, 1, `expected single workflow block in ${ruleFile}`);
     }
   } finally {

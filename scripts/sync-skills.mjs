@@ -9,14 +9,14 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { selectAdapters } from "./adapters/index.mjs";
 import { analyzeProject } from "./context.mjs";
-import { assertDestination, readOwnership, reconcile, writeLock } from "./managed-files.mjs";
+import { readOwnership, reconcile, writeLock } from "./managed-files.mjs";
+import { applyRules, inspectRules } from "./workflow-rules.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = resolve(__dirname, "..");
@@ -119,6 +119,10 @@ export function resolveRuleFiles(target, scope, projectDir) {
       }
     }
   }
+  if (scope === "project") {
+    const file = join(projectDir, ".agents", "rules", "devloop-workflow.md");
+    byFile.set(file, { name: "project-workflow", kind: "reference", file });
+  }
   return [...byFile.values()];
 }
 
@@ -163,34 +167,15 @@ function linkOrCopy(src, dest, mode) {
   }
 }
 
-export function syncRules(target, scope, projectDir, dryRun) {
-  const tplPath = join(repoRoot, "templates", "GLOBAL_RULES.md");
-  if (!existsSync(tplPath)) return;
-  const block = readFileSync(tplPath, "utf8").trim();
-  const startMarker = "<!-- basui-agent-skills:workflow:start -->";
-  const endMarker = "<!-- basui-agent-skills:workflow:end -->";
-  const markerRe = new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`);
+export function planRules(target, scope, projectDir) {
+  if (scope !== "global" && scope !== "project") throw new Error("Expected --scope project or global");
+  return inspectRules(repoRoot, resolveRuleFiles(target, scope, projectDir), scope, projectDir);
+}
 
-  console.log("\n[rules]");
-  for (const entry of resolveRuleFiles(target, scope, projectDir)) {
-    assertDestination({ scope, projectDir }, entry.file);
-    if (dryRun) {
-      console.log(`  would update rules: ${entry.file}`);
-      continue;
-    }
-    mkdirSync(dirname(entry.file), { recursive: true });
-    const existing = existsSync(entry.file) ? readFileSync(entry.file, "utf8") : "";
-    let next;
-    if (markerRe.test(existing)) {
-      next = existing.replace(markerRe, () => block);
-    } else if (existing.trim().length > 0) {
-      next = `${existing.trimEnd()}\n\n${block}\n`;
-    } else {
-      next = `${block}\n`;
-    }
-    writeFileSync(entry.file, next, "utf8");
-    console.log(`  updated (${entry.name}): ${entry.file}`);
-  }
+export function syncRules(target, scope, projectDir, dryRun) {
+  const plans = planRules(target, scope, projectDir);
+  applyRules(plans, scope, projectDir, dryRun);
+  return plans;
 }
 
 export function resolveLockPath(scope, projectDir) {
@@ -264,13 +249,11 @@ export function syncSkills(opts) {
 
   const items = inventory(opts, selected, effectiveMode);
   const { managed } = readLock(opts);
-  if (opts.withRules) {
-    for (const { file } of resolveRuleFiles(opts.target, opts.scope, opts.projectDir)) assertDestination(opts, file);
-  }
+  const rules = opts.withRules ? planRules(opts.target, opts.scope, opts.projectDir) : null;
   console.log(`Platform: ${process.platform} (${process.arch}) | Scope: ${opts.scope} | Mode: ${effectiveMode}`);
   reconcile(opts, items, managed, linkOrCopy);
   if (!opts.dryRun) writeLockFile(opts, selected, effectiveMode, managed);
-  if (opts.withRules) syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+  if (rules) applyRules(rules, opts.scope, opts.projectDir, opts.dryRun);
   if (opts.scope === "project" && opts.withRules) {
     if (opts.dryRun) {
       console.log("  would analyze project and update .agents/rules and .agents/knowledge");

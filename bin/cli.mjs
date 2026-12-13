@@ -13,7 +13,8 @@ import {
   readPackageVersion,
   repoRoot,
   resolveLockPath,
-  resolveRuleFiles,
+  planRules,
+  syncRules,
   resolveTargetDirs,
   syncSkills,
   uninstallSkills,
@@ -98,11 +99,13 @@ Commands:
   matrix      Compare matching live host reports or run selected hosts
   governance  Inspect domain rules, check transitions and rank debt
   suite       Run offline scenarios and compare baselines
+  autonomy    Run or inspect the local evolution scheduler
   evolve      Inspect trajectories, feedback, strategies and skill experiments
   benchmark   Exercise offline scenarios or a named local host
   uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
   doctor      Inspect installed skills, rules, lockfile, and native adapters
+  sync-rules  Refresh just the managed rule blocks (supports --dry-run)
   validate    Validate skill frontmatter and documentation links
 
 Options:
@@ -229,13 +232,17 @@ function runDoctor(target, scope, projectDir) {
     console.log(`  Installed skills: ${installed.length}/${skills.length}`);
   }
   console.log("\n[Rules]");
-  for (const r of resolveRuleFiles(target, scope, projectDir)) {
-    const hasFile = existsSync(r.file);
-    const hasWorkflow =
-      hasFile && readFileSync(r.file, "utf8").includes("basui-agent-skills:workflow:start");
-    console.log(`  ${r.name}: ${r.file} (${hasWorkflow ? "workflow block present" : hasFile ? "file exists, no workflow block" : "not created"})`);
+  const rules = planRules(target, scope, projectDir);
+  for (const rule of rules) {
+    if (rule.status !== "absent") console.log(`  ${rule.name}: ${rule.file} (${rule.kind}: ${rule.status})`);
   }
-
+  if (scope === "project" && rules.some((rule) => rule.status !== "absent" && rule.status !== "missing")) {
+    const outdated = planRules(target, "global", projectDir)
+      .filter((rule) => rule.before && rule.status !== "missing" && rule.status !== "current");
+    if (outdated.length) {
+      console.log("  Global rules also need review. Preview with devloop-skills sync-rules --scope global --dry-run");
+    }
+  }
   const lockPath = resolveLockPath(scope, projectDir);
   if (existsSync(lockPath)) {
     try {
@@ -364,6 +371,7 @@ async function main() {
     matrix: ["matrix","runMatrix"],
     governance: ["governance","runGovernance"],
     suite: ["suite", "runSuite"], evolve: ["evolution", "runEvolution"],
+    autonomy: ["autonomy", "runAutonomy"],
     benchmark: ["benchmark", "runBenchmark"],
   };
   if (Object.hasOwn(handlers, args[0])) {
@@ -404,6 +412,12 @@ async function main() {
 
   if (opts.command === "list") {
     runList();
+    return;
+  }
+  if (opts.command === "sync-rules") {
+    if (!opts.withRules) throw new Error("sync-rules cannot be used with --no-rules");
+    const plans = syncRules(opts.target, opts.scope, opts.projectDir, opts.dryRun);
+    if (plans.some((rule) => rule.conflict)) process.exitCode = 1;
     return;
   }
   if (opts.command === "doctor") {

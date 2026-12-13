@@ -21,7 +21,7 @@ const message = (data:unknown) => {
 };
 
 export function createMcp(root:string, writable=false, browser=false, gates=new Map<string,string[]>()) {
-  const server = new McpServer({name:"devloop-skills",version:"0.5.0"});
+  const server = new McpServer({name:"devloop-skills",version:"0.6.0"});
   server.registerTool("evolution_report",{description:"Read local completion, retrieval and recovery metrics by version."},async()=>message(evolutionReport(root)));
   const input = z.string().trim().min(1).max(4000);
   const paths = z.array(input).max(50);

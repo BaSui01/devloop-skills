@@ -108,7 +108,7 @@ function makeTask(opts) {
   requireValue(mode !== "continuous" || opts.budget, "Continuous mode needs an explicit --budget");
   if (opts["check-digest"]) requireValue(/^[a-f0-9]{64}$/.test(opts["check-digest"]), "Invalid verification digest");
   return {
-    id: randomUUID(), version: "0.5.0", goal: opts.subject, mode,
+    id: randomUUID(), version: "0.6.0", goal: opts.subject, mode,
     requiredCheck: opts["check-digest"],
     phase: ["manual", "assisted"].includes(mode) ? "awaiting-approval" : "working",
     budget: number(opts.budget ?? 6, "Budget", 100), attempts: 0,

@@ -136,22 +136,10 @@ function checkInputs({ project, check }) {
 
 export function runAgent(args, launch = invoke) {
   if (!args.length || ["-h", "--help"].includes(args[0])) return console.log(help);
-  const opts = options(args);
+  let opts = options(args);
   const existing = opts.resume && executeTask(["status", "--project", opts.project]).task;
-  if (opts.model.length) {
-    if (opts.host!=="codex" || opts.queue || opts.model.some(id=>!(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/).test(id)))
-      throw new Error("Supply Codex model IDs for one task");
-    const {recommendations}=strategy(opts.project,existing?.goal??opts.goal,existing?.scope??(opts.scope.length?opts.scope:["."]));
-    opts.selectedModel=recommendations.find(item=>item.host==="codex"&&opts.model.includes(item.model))?.model??opts.model[0];
-  }
-  if (opts.team === "adaptive") {
-    if (opts.assign.length || opts.queue || opts.resume) throw new Error("Choose adaptive routing for one new task without overrides");
-    const {recommendations} = strategy(opts.project, opts.goal, opts.scope.length ? opts.scope : ["."]);
-    const choices = recommendations.filter(item=>item.host===opts.host);
-    const solo = choices.find(item=>!item.team);
-    const team = choices.find(item=>item.team);
-    opts.team = team && solo && choices[0].team ? "auto" : "single";
-  }
+  const input = opts;
+  opts = selectRoute(input, existing);
   const plan = routing(existing?.goal ?? opts.goal, existing?.scope ?? opts.scope, opts);
   const caps = existing?.usage ?? limitsFor(opts.project, opts, Number(opts.budget ?? 3), plan.length);
   if (opts.dryRun) return console.log(JSON.stringify({ ...opts, plan, caps }, null, 2));
@@ -177,7 +165,7 @@ export function runAgent(args, launch = invoke) {
         if (!n) throw new Error("Start a continuous task before running its queue.");
         break;
       }
-      result = dispatch(opts, launch);
+      result = dispatch(selectRoute(input, active), launch);
       if (result.task?.id === active.id) break;
     }
     console.log(result.next);
@@ -198,6 +186,7 @@ function dispatch(opts, launch) {
   const plan = routing(current.goal, current.scope, opts);
   const runtime = execution(opts.project, current, limitsFor(opts.project, opts, current.budget, plan.length), opts.check);
   if (opts.selectedModel) runtime.usage.requestedModel=opts.selectedModel;
+  if (opts.adaptive) runtime.usage.adaptiveTeam = opts.team;
   const session = [];
   for (let step = 0; step < limit; step++) {
     analyzeProject(opts.project);
@@ -266,4 +255,25 @@ function dispatch(opts, launch) {
     return result;
   }
   throw new Error("Check budget exhausted. Inspect task status before authorizing another attempt.");
+}
+
+function selectRoute(input, existing) {
+  const opts = { ...input, adaptive: input.team === 'adaptive' };
+  if (opts.model.length) {
+    if (opts.host!=="codex" || opts.model.some(id=>!(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/).test(id)))
+      throw new Error("Supply Codex model IDs for adaptive routing");
+    const {recommendations}=strategy(opts.project,existing?.goal??opts.goal,existing?.scope??(opts.scope.length?opts.scope:["."]));
+    const pinned=existing?.usage?.requestedModel;
+    if (pinned && !opts.model.includes(pinned)) throw new Error('Resume with the original model');
+    opts.selectedModel=pinned??recommendations.find(item=>item.host==="codex"&&opts.model.includes(item.model))?.model??opts.model[0];
+  }
+  if (opts.team === "adaptive") {
+    if (opts.assign.length) throw new Error("Choose adaptive routing without overrides");
+    const {recommendations} = strategy(opts.project, existing?.goal ?? opts.goal, existing?.scope ?? (opts.scope.length ? opts.scope : ["."]));
+    const choices = recommendations.filter(item=>item.host===opts.host);
+    const solo = choices.find(item=>!item.team);
+    const team = choices.find(item=>item.team);
+    opts.team = existing?.usage?.adaptiveTeam ?? (team && solo && choices[0].team ? "auto" : "single");
+  }
+  return opts;
 }

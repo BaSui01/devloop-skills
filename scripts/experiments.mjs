@@ -60,11 +60,11 @@ function paired(before, after) {
   if (previous.size !== after.cases.length || after.cases.some(c => !previous.has(c.id))) {
     throw new Error("Both versions must run the same cases");
   }
-  return { baseline:before.score, candidate:after.score, veto:after.veto,
+  return { tested:after.cases.length, baseline:before.score, candidate:after.score, veto:after.veto,
     regressions:after.cases.filter(c => !c.ok && previous.get(c.id)).map(c => c.id) };
 }
 
-function evaluate(record, options, path = skillPath(record.skill)) {
+export function evaluate(record, options, path = skillPath(record.skill)) {
   const { command } = options;
   const repeat = Number(options.repeat ?? 2);
   const timeout = Number(options.timeout ?? 30);
@@ -109,7 +109,8 @@ export function experiment(root, action, id, options = {}) {
     const before = read(root, skillPath(id));
     const lesson = options.lesson?.trim();
     if (!!lesson === !!options.file) throw new Error("Provide one lesson or candidate file");
-    const after = options.file ? read(root, options.file) : before.trimEnd() + "\n\n" + lesson + "\n";
+    const after = options.file ? read(root, options.file) : options.leading ?
+      before.replace(/^(---\r?\n[\s\S]+?\r?\n---\r?\n)/, header => header + lesson + "\n\n") : before.trimEnd() + "\n\n" + lesson + "\n";
     if (before === after) throw new Error("No change");
     record = { id:key, skill:id, before, after, state:"proposed" };
   } else record = load();
@@ -123,6 +124,13 @@ export function experiment(root, action, id, options = {}) {
   const expected = rollback ? after : before;
   function current() {
     if (read(root, path) !== expected) throw new Error("Skill changed since the proposal. Preserving local edits.");
+  }
+  // A process may have died between replacing the file and saving the receipt.
+  if (options.recover && ((action === "promote" && record.state === "evaluated" && record.evaluation?.eligible) ||
+      (rollback && record.state === "promoted")) && read(root,path) === (rollback ? before : after)) {
+    record.state = rollback ? "rolled-back" : "promoted";
+    save();
+    return summary();
   }
   current();
   if (action === "evaluate") {
