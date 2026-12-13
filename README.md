@@ -6,7 +6,7 @@
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-19-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-36-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -50,6 +50,10 @@ Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antig
 | `task --help` | Manage modes, queues, handoffs, checks, evidence and resumption. |
 | `run --resume --host snow-cli -- npm test` | Continue the current task in the same workspace with an explicit check. |
 | `validate` | Check skill metadata and documentation links. |
+
+## Evolution in 0.5.0
+
+Use [the evolution guide](EVOLUTION.md) to replay tasks, review retrieval feedback, compare host reports and evaluate skill changes. Run `devloop-skills suite` for 100 offline scenarios. Inspect 16 metrics in the dashboard. [Business policies and debt](GOVERNANCE.md) covers state transitions and audit history.
 
 ## Engineering tools in 0.4.2
 
@@ -95,6 +99,23 @@ Initialization configures supported native role files and hooks. Use `activate` 
 | [`ui-verification`](skills/ui-verification/SKILL.md) | A layout, spacing, color or responsive defect | Measured geometry, runtime evidence, smallest fix, re-verified on the same path |
 | [`skill-install`](skills/skill-install/SKILL.md) | A Skill link, or install/update/uninstall a Skill | Source verification, scope decision, install, read-back |
 | [`handoff`](skills/handoff/SKILL.md) | Session ending, another agent continues | Compact state, decisions and next step |
+| [`evaluation-engineering`](skills/evaluation-engineering/SKILL.md) | building benchmarks or comparing agent versions | Compare controlled trials and catch regressions |
+| [`continuous-learning`](skills/continuous-learning/SKILL.md) | extracting reusable lessons from task history, successful recoveries or repeated user corrections | Extract scoped lessons from verified task outcomes |
+| [`skill-evolution`](skills/skill-evolution/SKILL.md) | revising an existing skill in response to observed regressions, excessive context or misrouting | Test focused skill changes against a baseline |
+| [`requirement-tracing`](skills/requirement-tracing/SKILL.md) | a task spans several acceptance criteria or a completion claim needs an evidence audit | Link each acceptance criterion to current evidence |
+| [`code-review`](skills/code-review/SKILL.md) | reviewing a patch for correctness, regressions or missing verification | Prioritize actionable defects with source evidence |
+| [`architecture-engineering`](skills/architecture-engineering/SKILL.md) | defining service boundaries, changing dependency direction or planning a cross-module migration | Verify module boundaries and migration sequencing |
+| [`testing-engineering`](skills/testing-engineering/SKILL.md) | designing test coverage, diagnosing ineffective tests or selecting a regression suite | Select effective regression tests for changed behavior |
+| [`database-engineering`](skills/database-engineering/SKILL.md) | changing schemas, backfilling data or adjusting transaction and isolation behavior | Plan safe migrations and verify data invariants |
+| [`security-engineering`](skills/security-engineering/SKILL.md) | implementing or reviewing access control, tenant isolation or sensitive data handling | Verify authorization and sensitive data boundaries |
+| [`performance-engineering`](skills/performance-engineering/SKILL.md) | investigating a measured slowdown or comparing performance-sensitive changes | Measure latency and resource tradeoffs under load |
+| [`refactoring`](skills/refactoring/SKILL.md) | restructuring working code while preserving behavior across callers or deployments | Preserve behavior through incremental refactoring |
+| [`api-contract-engineering`](skills/api-contract-engineering/SKILL.md) | changing a public API, event schema, SDK or generated client across components | Keep producers and consumers compatible |
+| [`product-understanding`](skills/product-understanding/SKILL.md) | defining a feature from user intent, clarifying a journey or comparing product alternatives | Translate user journeys into acceptance scenarios |
+| [`observability`](skills/observability/SKILL.md) | adding telemetry or tracing operational symptoms across services | Correlate service signals with execution paths |
+| [`release-engineering`](skills/release-engineering/SKILL.md) | preparing a release, verifying distributable artifacts or rehearsing a rollback | Verify packages and rehearse release recovery |
+| [`technical-debt`](skills/technical-debt/SKILL.md) | prioritizing maintenance work or investigating long-term architecture drift | Rank maintenance work by measured risk and effort |
+| [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | changing user-facing documentation, reviewing examples or reconciling stale instructions with a release | Check examples and reconcile docs with shipped behavior |
 | [`retro`](skills/retro/SKILL.md) | "retro", "what should we improve" | Environment improvements, most severe first |
 | [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | Building or reviewing web UI, HTML, CSS, or browser APIs | Baseline Web Platform standards, native semantics, accessibility, zero legacy hacks |
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19, TypeScript, Vite, or pnpm monorepo work | Strict type safety, zero request waterfalls, bundle splitting, clean composition |

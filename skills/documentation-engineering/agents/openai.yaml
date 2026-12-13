@@ -1,0 +1,4 @@
+interface:
+  display_name: "Documentation Engineering"
+  short_description: "Check examples and reconcile docs with shipped behavior"
+  default_prompt: "Use $documentation-engineering to check examples and reconcile docs with shipped behavior."

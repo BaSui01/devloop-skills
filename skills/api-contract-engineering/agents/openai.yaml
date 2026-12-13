@@ -1,0 +1,4 @@
+interface:
+  display_name: "API Contract Engineering"
+  short_description: "Keep producers and consumers compatible"
+  default_prompt: "Use $api-contract-engineering to keep producers and consumers compatible."

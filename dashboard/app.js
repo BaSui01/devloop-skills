@@ -3,7 +3,7 @@ const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<"
 const count = n => n === null || n === undefined ? "—" : n.toLocaleString("zh-CN");
 const time = at => !at || isNaN(Date.parse(at)) ? "" : new Date(at).toLocaleString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const file = path => path.split("/").at(-1);
-const nav = { home: "项目总览", graph: "依赖图谱", tasks: "任务与预算", agents: "角色协作", changes: "文件变更", checks: "验收记录", memory: "项目记忆", design: "设计系统", health: "工程质量" };
+const nav = { home: "项目总览", graph: "依赖图谱", tasks: "任务与预算", agents: "角色协作", changes: "文件变更", checks: "验收记录", memory: "项目记忆", design: "设计系统", health: "工程质量", evolution: "版本对比" };
 const phase = { "awaiting-approval": "待确认", working: "进行中", completed: "已完成", verified: "已验收", diagnose: "待诊断", cancelled: "已取消", PASSED: "通过", FAILED: "失败", STALE: "已过期", NOT_VERIFIED: "未验证", BLOCKED: "受阻" };
 const label = (s, color = "") => `<span class="tag ${color}">${esc(s)}</span>`;
 const status = key => label(phase[key] ?? key, ["completed", "verified", "PASSED"].includes(key) ? "green" : key === "working" ? "blue" : "amber");
@@ -162,6 +162,52 @@ function design() {
     box("样式与主题变量", searchable(tokens, text => line(text), "搜索样式或颜色值", empty("未发现样式声明")));
 }
 
+const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
+const decimal = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+const usd = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "USD", maximumFractionDigits: 8 });
+const dimensions = {versions: "版本", hosts: "宿主", models: "模型", skills: "技能", strategies: "协作方式"};
+let dimension = "versions";
+
+function evolution() {
+  const report = data.evolution;
+  if (!report) return box("任务统计", empty("数据暂不可用，请刷新重试。"));
+  if (!report.tasks) return box("任务统计", empty("还没有可统计的任务。完成任务后刷新即可查看。", "devloop-skills task status"));
+  const fields = [
+    ["任务成功率", "successRate"], ["首次通过率", "firstPassRate"], ["需求覆盖率", "coverage"],
+    ["失败恢复率", "recoveryRate"], ["用户纠正率", "correctionRate"], ["重复失败率", "repeatFailureRate"],
+    ["回归率", "regressionRate"], ["误报完成率", "falseCompletionRate"],
+    ["上下文准确率", "contextPrecision"], ["上下文召回率", "contextRecall"],
+    ["记忆有效率", "memoryEffectiveness"], ["不必要提问", "unnecessaryQuestions", " 次/任务"],
+    ["每次成功调用", "callsPerSuccess", " 次"], ["每次成功估算费用", "estimatedUsdPerSuccess", "USD"],
+    ["每次成功消耗", "tokensPerSuccess", " Token"], ["每次成功耗时", "secondsPerSuccess", " 秒"],
+  ];
+  const choices = Object.entries(dimensions).map(([id, title]) =>
+    `<option value="${id}" ${id === dimension ? "selected" : ""}>${title}</option>`).join("");
+  const samples = [{ ...report, name: "全部任务" }, ...report[dimension]];
+  const headings = samples.map(v => `<th scope="col">${esc(v.name || "未知")}<small>${count(v.tasks)} 个任务</small></th>`).join("");
+  const body = fields.map(([title, key, unit]) => {
+    const cells = samples.map(v => {
+      const value = v.metrics[key];
+      const text = value == null ? "—" : unit === "USD" ? usd.format(value) : unit ? decimal.format(value) + unit : percent.format(value);
+      return `<td>${text}</td>`;
+    }).join("");
+    return `<tr><th scope="row">${title}</th>${cells}</tr>`;
+  }).join("");
+  return box("任务统计", `<div class="summary"><label>对比维度 <select id="dimension">${choices}</select></label>
+    <small>${samples.length === 1 ? "此维度暂无分组记录。" : ""}— 表示没有可用数据。同一任务可计入多个分组，比较时请留意样本数量与任务难度。</small></div>
+    <div class="comparison" role="region" aria-label="各分组任务指标" tabindex="0">
+      <table aria-label="任务指标与分组对比"><thead><tr><th scope="col">指标</th>${headings}</tr></thead>
+      <tbody>${body}</tbody></table>
+    </div>`, "tasks");
+}
+
+view.addEventListener("change", event => {
+  if (event.target.id !== "dimension" || !Object.hasOwn(dimensions, event.target.value)) return;
+  dimension = event.target.value;
+  view.innerHTML = evolution();
+  $("#dimension").focus();
+});
+
 function health() {
   const h = data.health;
   return !h ? box("工程质量", empty("尚无工程健康报告", "devloop-skills audit --deep --record")) :
@@ -171,7 +217,7 @@ function health() {
 }
 
 const pages = {
-  home, graph: graphPage, tasks, agents, checks, design, health,
+  home, graph: graphPage, tasks, agents, checks, design, health, evolution,
   changes: () => box("工作区变更", searchable(data.changes ?? [], change, "搜索文件或 Git 状态", empty(data.changes ? "未发现可显示的改动" : "工作区未连接 Git"))),
   memory: () => box("项目记忆", searchable(data.memory, m => line(m.text, m.sources.join(" · ") || m.id, label(m.stale ? "需复核" : m.kind, m.stale ? "amber" : "")), "搜索决策、约定或文件", empty("尚无决策记录"))),
 };

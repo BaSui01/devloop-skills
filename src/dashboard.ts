@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "no
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { projectPath, git, revision, readData } from "../scripts/project-files.mjs";
+import { evolutionReport } from "../scripts/insights.mjs";
 import { recall } from "../scripts/memory.mjs";
 
 type Row = Record<string, unknown>;
@@ -119,6 +120,30 @@ function visualBaselines(root: string, problems: string[]) {
   return results;
 }
 
+function evolutionView(root: string, problems: string[]) {
+  const fields = ["successRate", "firstPassRate", "coverage", "recoveryRate", "correctionRate",
+    "repeatFailureRate", "tokensPerSuccess", "secondsPerSuccess", "regressionRate", "falseCompletionRate",
+    "unnecessaryQuestions", "contextPrecision", "contextRecall", "memoryEffectiveness", "estimatedUsdPerSuccess", "callsPerSuccess"];
+  function summary(item: Row) {
+    const metrics = row(item.metrics);
+    return {
+      tasks: number(item.tasks),
+      metrics: Object.fromEntries(fields.map(key => [key, number(metrics[key])])),
+    };
+  }
+  try {
+    const report = row(evolutionReport(root));
+    const group = (key: string) => rows(report[key]).map(v => ({
+      ...summary(v), name: clean(key === "versions" ? v.version : v.name),
+    }));
+    return { ...summary(report), versions: group("versions"), hosts: group("hosts"),
+      models: group("models"), skills: group("skills"), strategies: group("strategies") };
+  } catch {
+    problems.push("无法读取任务统计");
+    return null;
+  }
+}
+
 export function dashboardData(root: string) {
   const problems: string[] = [];
   function data(name: string): Row {
@@ -157,7 +182,7 @@ export function dashboardData(root: string) {
         severity: clean(f.severity), message: clean(f.message) })),
       history: rows(health.samples ?? health.history).map(h => ({ at: clean(h.at), warnings: number(h.warnings), errors: number(h.errors) })),
     } : null,
-    changes: changes(root), problems,
+    evolution: evolutionView(root, problems), changes: changes(root), problems,
   };
 }
 

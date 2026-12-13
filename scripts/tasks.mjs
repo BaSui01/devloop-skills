@@ -108,7 +108,7 @@ function makeTask(opts) {
   requireValue(mode !== "continuous" || opts.budget, "Continuous mode needs an explicit --budget");
   if (opts["check-digest"]) requireValue(/^[a-f0-9]{64}$/.test(opts["check-digest"]), "Invalid verification digest");
   return {
-    id: randomUUID(), goal: opts.subject, mode,
+    id: randomUUID(), version: "0.5.0", goal: opts.subject, mode,
     requiredCheck: opts["check-digest"],
     phase: ["manual", "assisted"].includes(mode) ? "awaiting-approval" : "working",
     budget: number(opts.budget ?? 6, "Budget", 100), attempts: 0,
@@ -256,9 +256,10 @@ function brief(task, role) {
 function advance(state, replacement) {
   if (state.current) {
     const { id, phase, goal, attempts, evidence, artifacts, reason, usage } = state.current;
-    const checks = state.current.checks.map(({ digest, exitCode, fingerprint, ok }) =>
-      ({ digest, exitCode, fingerprint, ok }));
-    state.history.push({ id, phase, goal, attempts, evidence, artifacts, checks, reason, usage });
+    const checks = state.current.checks.map(({ digest, exitCode, fingerprint, ok, gate, at }) =>
+      ({ digest, exitCode, fingerprint, ok, gate, at }));
+    const { criteria, required, scope, startedAt, endedAt, version, feedback, diagnoses, timeline } = state.current;
+    state.history.push({ criteria, required, scope, startedAt, endedAt, version, feedback, diagnoses, timeline, id, phase, goal, attempts, evidence, artifacts, checks, reason, usage });
     state.history = state.history.slice(-50);
   }
   state.current = replacement;
@@ -270,6 +271,11 @@ function transition(state, opts, project, persist) {
   const action = opts.action;
   const wasFinished = finished(task);
   let receipt, handoff;
+  const at = new Date().toISOString();
+  function record(item) {
+    item.timeline = [...(item.timeline ?? []), { action:item !== task ? "start" : action, at, phase:item.phase, attempt:item.attempts }].slice(-400);
+    if (finished(item)) item.endedAt = at;
+  }
   if (action === "start") {
     requireValue(wasFinished && !state.queue.length, "Resume current work or use task add / next");
     advance(state, makeTask(opts));
@@ -337,12 +343,16 @@ function transition(state, opts, project, persist) {
         requireValue(task.mode !== "manual" || task.finalApproval === true, "Manual mode requires final approval");
         task.evidence = opts.evidence.map(observation);
         task.phase = "completed";
-        if (task.mode === "continuous" && state.queue.length) advance(state, state.queue.shift());
+        if (task.mode === "continuous" && state.queue.length) { record(task); advance(state, state.queue.shift()); }
         break;
     }
   }
   const current = state.current;
   const stale = reviewSnapshot(current, project);
+  if (current && !["status","brief","add"].includes(action)) {
+    if (current !== task) current.startedAt = at;
+    record(current);
+  }
   if (current) current.acceptance = acceptance(current, stale);
   return {
     ok: receipt?.ok ?? true, task: current, queue: state.queue, receipt, brief: handoff, stale,

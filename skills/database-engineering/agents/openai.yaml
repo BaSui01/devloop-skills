@@ -1,0 +1,4 @@
+interface:
+  display_name: "Database Engineering"
+  short_description: "Plan safe migrations and verify data invariants"
+  default_prompt: "Use $database-engineering to plan safe migrations and verify data invariants."

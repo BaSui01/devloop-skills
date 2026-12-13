@@ -1,6 +1,6 @@
 {
   "name": "devloop-skills",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Cross-agent autonomous development framework for Codex, Antigravity, Snow CLI and Snow App with local project knowledge, design references and resumable verified tasks.",
   "type": "module",
   "bin": {
@@ -17,6 +17,8 @@
     "README.md",
     "README.zh-CN.md",
     "WORKFLOW.md",
+    "GOVERNANCE.md",
+    "EVOLUTION.md",
     "LICENSE",
     "CHANGELOG.md",
     "assets/"

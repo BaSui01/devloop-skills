@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refactoring"
+  short_description: "Preserve behavior through incremental refactoring"
+  default_prompt: "Use $refactoring to preserve behavior through incremental refactoring."

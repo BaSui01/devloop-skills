@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Review"
+  short_description: "Prioritize actionable defects with source evidence"
+  default_prompt: "Use $code-review to prioritize actionable defects with source evidence."

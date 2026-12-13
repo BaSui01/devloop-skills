@@ -42,7 +42,7 @@ function implemented(root) {
 export function recall(root, query = "", { history = false } = {}) {
   const entries = records(root).entries;
   const retired = new Set(entries.map((e) => e.replaces).filter(Boolean));
-  const facts = entries.filter((e) => history || !retired.has(e.id)).map((e) => {
+  const facts = entries.filter((e) => history || (!e.archivedAt && !retired.has(e.id))).map((e) => {
     const changed = e.sources.filter((item) => {
       try { return evidenceFile(root, item.path).hash !== item.hash; } catch { return true; }
     }).map((item) => item.path);
@@ -91,12 +91,26 @@ export function runMemory(args) {
     project: { type: "string" }, module: { type: "string" }, kind: { type: "string" }, source: { type: "string", multiple: true },
     replaces: { type: "string" }, history: { type: "boolean" }, json: { type: "boolean" }, help: { type: "boolean" },
   } });
-  if (values.help) return console.log('memory add "decision" [--kind decision|pitfall|rule] [--source path ...] [--module DIR] [--replaces ID]\nmemory list|search [query] [--history] [--json] [--project DIR]');
+  if (values.help) return console.log('memory add "decision" [--kind decision|pitfall|rule] [--source path ...] [--module DIR] [--replaces ID]\nmemory archive|restore ID\nmemory list|search [query] [--history] [--json] [--project DIR]');
   const root = realpathSync(values.project ?? ".");
-  if (extra || !["add", "list", "search"].includes(action)) throw new Error("Use memory --help");
+  if (extra || !["add", "list", "search", "archive", "restore"].includes(action)) throw new Error("Use memory --help");
   let entries;
   if (action === "add") {
     entries = [addMemory(root, text, values)];
+  } else if (["archive","restore"].includes(action)) {
+    const ledger = records(root);
+    const item = ledger.entries.find(e=>e.id===text);
+    if (!item || ledger.entries.some(e=>e.replaces===text)) throw new Error("Expected a non-superseded memory ID");
+    if (action === "archive") item.archivedAt=new Date().toISOString();
+    else {
+      if (!item.archivedAt || recall(root,"",{history:true}).find(e=>e.id===text)?.stale)
+        throw new Error("Restore requires an archived memory with current sources");
+      if (recall(root).some(e=>e.module===item.module && (normalize(e.text)===normalize(item.text)||contradicts(e.text,item.text))))
+        throw new Error("Conflicting current memory");
+      delete item.archivedAt;
+    }
+    saveData(root,location,ledger);
+    entries=[item];
   } else entries = recall(root, text ?? "", values);
   if (values.json) return console.log(JSON.stringify(entries, null, 2));
   for (const entry of entries) console.log(entry.id, entry.kind, entry.superseded ? "[superseded]" : entry.stale ? "[recheck]" : "", entry.text);

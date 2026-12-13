@@ -95,6 +95,10 @@ Commands:
   mcp         Install or serve the local DevLoop MCP server
   snow-app    Generate a Snow App plugin or config-manage setup plan
   dashboard   Launch the local read-only engineering console
+  matrix      Compare matching live host reports or run selected hosts
+  governance  Inspect domain rules, check transitions and rank debt
+  suite       Run offline scenarios and compare baselines
+  evolve      Inspect trajectories, feedback, strategies and skill experiments
   benchmark   Exercise offline scenarios or a named local host
   uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
@@ -357,6 +361,9 @@ async function main() {
     graph: ["graph", "runGraph"], impact: ["graph", "runGraph"],
     visual: ["visual", "runVisual"], activate: ["activate", "runActivate"],
     memory: ["memory", "runMemory"], watch: ["watch", "runWatch"],
+    matrix: ["matrix","runMatrix"],
+    governance: ["governance","runGovernance"],
+    suite: ["suite", "runSuite"], evolve: ["evolution", "runEvolution"],
     benchmark: ["benchmark", "runBenchmark"],
   };
   if (Object.hasOwn(handlers, args[0])) {

@@ -4,6 +4,13 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- Task histories, retrieval feedback, versioned quality metrics, skill experiments and rollback.
+- 100 offline scenarios with regression comparisons, 17 specialist skills, business state checks and debt reports.
+
 ## [0.4.2] - 2026-12-13
 
 ### Added

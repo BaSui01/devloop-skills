@@ -1,3 +1,4 @@
+import { strategy } from "./adaptive.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -22,6 +23,8 @@ devloop-skills run --resume --host <host> -- <check> [args...]
   --max-cost-usd N   Estimated task cost ceiling (requires a configured price)
   --cost-per-call-usd N   User estimate for one host invocation, not measured billing
   --timeout N     Seconds per agent invocation (default 600)
+  --model ID      Allowed Codex model, repeat for adaptive choice
+  --team adaptive   Use scoped history to choose solo or automatic roles
   --team auto     Select researchers, specialist writers and reviewers by task
   --assign R=H    Assign a selected role to another host (repeatable)
   --scope PATH    Limit the assignment to this relative path (repeatable)
@@ -47,7 +50,7 @@ export const hosts = {
 };
 
 function options(args) {
-  const opts = { project: process.cwd(), timeout: "600", scope: [], accept: [], assign: [] };
+  const opts = { project: process.cwd(), timeout: "600", scope: [], accept: [], assign: [], model: [] };
   const delimiter = args.indexOf("--");
   if (delimiter < 0 || !args[delimiter + 1]) throw new Error("Supply an explicit check after --");
   opts.check = args.slice(delimiter + 1);
@@ -55,9 +58,9 @@ function options(args) {
     const arg = args[i];
     if (arg === "--resume") opts.resume = true;
     else if (arg === "--dry-run") opts.dryRun = true;
-    else if (["--host", "--project", "--budget", "--timeout", "--scope", "--accept", "--queue", "--team", "--assign", ...capFlags].includes(arg)) {
+    else if (["--host", "--project", "--budget", "--timeout", "--scope", "--accept", "--queue", "--team", "--assign", "--model", ...capFlags].includes(arg)) {
       if (++i >= delimiter || !args[i].trim() || args[i].startsWith("--")) throw new Error("Missing value for " + arg);
-      if (["--scope", "--accept", "--assign"].includes(arg)) opts[arg.slice(2)].push(args[i]);
+      if (["--scope", "--accept", "--assign", "--model"].includes(arg)) opts[arg.slice(2)].push(args[i]);
       else opts[arg.slice(2)] = args[i];
     } else if (!arg.startsWith("-") && !opts.goal) opts.goal = arg.trim();
     else throw new Error("Unexpected argument " + arg);
@@ -77,6 +80,7 @@ function options(args) {
 
 export function invoke(opts, prompt) {
   const [file, ...args] = hosts[opts.host](prompt, opts.readOnly);
+  if (opts.host==="codex" && opts.selectedModel) args.splice(1,0,"--model",opts.selectedModel);
   const result = spawnSync(file, args, {
     cwd: opts.project, encoding: "utf8", timeout: Number(opts.timeout) * 1000,
     maxBuffer: 8 * 1024 * 1024, killSignal: "SIGKILL", windowsHide: true,
@@ -134,6 +138,20 @@ export function runAgent(args, launch = invoke) {
   if (!args.length || ["-h", "--help"].includes(args[0])) return console.log(help);
   const opts = options(args);
   const existing = opts.resume && executeTask(["status", "--project", opts.project]).task;
+  if (opts.model.length) {
+    if (opts.host!=="codex" || opts.queue || opts.model.some(id=>!(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/).test(id)))
+      throw new Error("Supply Codex model IDs for one task");
+    const {recommendations}=strategy(opts.project,existing?.goal??opts.goal,existing?.scope??(opts.scope.length?opts.scope:["."]));
+    opts.selectedModel=recommendations.find(item=>item.host==="codex"&&opts.model.includes(item.model))?.model??opts.model[0];
+  }
+  if (opts.team === "adaptive") {
+    if (opts.assign.length || opts.queue || opts.resume) throw new Error("Choose adaptive routing for one new task without overrides");
+    const {recommendations} = strategy(opts.project, opts.goal, opts.scope.length ? opts.scope : ["."]);
+    const choices = recommendations.filter(item=>item.host===opts.host);
+    const solo = choices.find(item=>!item.team);
+    const team = choices.find(item=>item.team);
+    opts.team = team && solo && choices[0].team ? "auto" : "single";
+  }
   const plan = routing(existing?.goal ?? opts.goal, existing?.scope ?? opts.scope, opts);
   const caps = existing?.usage ?? limitsFor(opts.project, opts, Number(opts.budget ?? 3), plan.length);
   if (opts.dryRun) return console.log(JSON.stringify({ ...opts, plan, caps }, null, 2));
@@ -179,11 +197,17 @@ function dispatch(opts, launch) {
   const limit = current.budget - current.attempts;
   const plan = routing(current.goal, current.scope, opts);
   const runtime = execution(opts.project, current, limitsFor(opts.project, opts, current.budget, plan.length), opts.check);
+  if (opts.selectedModel) runtime.usage.requestedModel=opts.selectedModel;
   const session = [];
   for (let step = 0; step < limit; step++) {
     analyzeProject(opts.project);
     const retry = current.phase === "diagnose";
-    const context = buildContext(opts.project, current.goal, {scope:current.scope, maxTokens:4000});
+    const {skills,maxTokens} = strategy(opts.project,current.goal,current.scope);
+    const context = buildContext(opts.project, current.goal, {scope:current.scope, maxTokens});
+    const record = {skills,maxTokens,attempt:current.attempts+1, fingerprint:context.fingerprint,
+      files:[...context.files.map(f=>f.path),...context.tests,...context.peers],
+      memory:context.memory.map(m=>m.id), estimatedTokens:context.estimatedTokens};
+    (runtime.usage.contexts ??= []).push(record);
     const failure = current.checks.filter((item) => !item.ok).at(-1);
     const checkout = workspace(opts.project, { ...runtime.usage, scope: current.scope }, launch === invoke);
     let response;
@@ -196,6 +220,7 @@ function dispatch(opts, launch) {
           member.readOnly ? "Read only. Do not modify project files. Return specific findings, not an implementation. If reviewing, block on failed or unverified requirements." : "Implement the part of the assignment owned by your role. Preserve other roles' changes.",
           "Read .agents/rules/project-guide.md and relevant facts. Verify them in source. Follow existing business rules and design references. Work only on the assigned goal. Do not publish or commit.",
           brief,
+          "Relevant skill suggestions if installed: " + skills.map(s=>s.id).join(", "),
           "Reference data. Recheck against source: " + JSON.stringify({ context, prior }),
           "Parent validation command (argv): " + JSON.stringify(opts.check),
           "Acceptance criteria in order: " + JSON.stringify(current.criteria),
@@ -222,6 +247,7 @@ function dispatch(opts, launch) {
       }
       runtime.remaining();
       const changes = checkout.integrate();
+      record.changed = changes;
       runtime.persistChanges();
       if (retry && !changes.length) throw new Error("No progress since the failed check. Review the blocker before retrying.");
     } finally {

@@ -109,6 +109,15 @@ summary { cursor: pointer; }
 summary .tag { margin: 0 8px; }
 details .line { border: none; }
 footer.wrap { justify-content: space-between; color: var(--muted); padding-block: 32px; font-size: 13px; }
+#dimension { margin-inline-start: 8px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.comparison { overflow-x: auto; border-radius: 0 0 14px 14px; }
+.comparison table { border-spacing: 0; width: 100%; text-align: end; }
+.comparison th, .comparison td { padding: 14px clamp(12px, 2vw, 22px); border-top: 1px solid var(--line); white-space: nowrap; }
+.comparison th { font-weight: 600; }
+.comparison small { display: block; font-weight: 400; }
+.comparison th:first-child { text-align: start; position: sticky; inset-inline-start: 0; background: var(--paper); border-inline-end: 1px solid var(--line); }
+.comparison tr > :nth-child(2) { color: var(--link); background: #f6f9ff; }
+.comparison tbody tr:hover > * { background: #eff3f8; }
 @media (max-width: 950px) {
   .primary, .workspace { grid-template-columns: minmax(0, 1fr); }
   .workspace #items { max-height: 165px; }

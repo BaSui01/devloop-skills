@@ -1,0 +1,4 @@
+interface:
+  display_name: "Observability"
+  short_description: "Correlate service signals with execution paths"
+  default_prompt: "Use $observability to correlate service signals with execution paths."

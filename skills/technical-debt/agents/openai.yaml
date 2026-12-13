@@ -1,0 +1,4 @@
+interface:
+  display_name: "Technical Debt"
+  short_description: "Rank maintenance work by measured risk and effort"
+  default_prompt: "Use $technical-debt to rank maintenance work by measured risk and effort."

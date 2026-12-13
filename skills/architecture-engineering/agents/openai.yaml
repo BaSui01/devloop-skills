@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architecture Engineering"
+  short_description: "Verify module boundaries and migration sequencing"
+  default_prompt: "Use $architecture-engineering to verify module boundaries and migration sequencing."

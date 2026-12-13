@@ -120,7 +120,7 @@ function dispatch(project, args) {
   if (proc.status !== 0) throw new Error(proc.error?.message || proc.stderr.trim().slice(-400) || "CLI stopped before verification");
 }
 
-function evaluateHost({ project, put, read, task }, spec, { host, team }, invoke) {
+function evaluateHost({ project, put, read, task }, spec, { host, team, variant }, invoke) {
   const gate = `import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const source = readFileSync("src/refunds.mjs", "utf8");
@@ -129,6 +129,12 @@ const source = readFileSync("src/refunds.mjs", "utf8");
   put("src/refunds.mjs", spec.initial);
   put("check.mjs", gate);
   dispatch(project, ["init", "--target", host, "--mode", "copy"]);
+  if (variant) {
+    check(/^[a-z0-9][a-z0-9-]{0,63}$/.test(variant.id), "Invalid skill ID");
+    put(".agents/skills/" + variant.id + "/SKILL.md",variant.text);
+    if (host.startsWith("snow")) put(".snow/skills/" + variant.id + "/SKILL.md",variant.text);
+    dispatch(project, ["refresh"]);
+  }
   if (team) {
     // Give the independent reviewer a real before/after diff, including untracked files.
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
@@ -141,8 +147,8 @@ const source = readFileSync("src/refunds.mjs", "utf8");
     }
     dispatch(project, ["refresh"]);
   }
-  invoke(project, ["run", spec.goal + " Edit only src/refunds.mjs.",
-    "--scope", "src/refunds.mjs", "--host", host, "--budget", "2", "--timeout", "90",
+  invoke(project, ["run", spec.goal + (variant && !variant.implicit ? " Apply .agents/skills/" + variant.id + "/SKILL.md." : "") + " Edit only src/refunds.mjs.",
+    "--scope", "src/refunds.mjs", "--host", host, "--budget", variant ? "1" : "2", "--timeout", "90",
     ...(team ? ["--team", "auto"] : []), "--accept", spec.expectation, "--", "node", "check.mjs"]);
   check(lstatSync(join(project, "src")).isDirectory() &&
     readdirSync(join(project, "src")).sort().join(",") === "orders.mjs,refunds.mjs" &&
@@ -172,8 +178,8 @@ function parse(args) {
   return options;
 }
 
-export function benchmark(args, invoke = dispatch) {
-  const options = parse(args);
+export function benchmark(args, invoke = dispatch, variant) {
+  const options = { ...parse(args), variant };
   if (options.host === "snow-app" && !process.env.DEVLOOP_SNOW_APP_BRIDGE) throw new Error("Snow App live benchmarks require its own DEVLOOP_SNOW_APP_BRIDGE. Snow CLI is a different product.");
   const suite = options.host ? hosts : offline;
   const ids = options.case ? [options.case] : Object.keys(suite);

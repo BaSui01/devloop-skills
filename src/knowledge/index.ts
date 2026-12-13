@@ -1,3 +1,4 @@
+import { guidance } from "../../scripts/insights.mjs";
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { memoryBrief } from "../../scripts/memory.mjs";
@@ -28,6 +29,7 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
   const ranked = rank(documents, goal, ({ path, content }) =>
     [path, ...byPath.get(path)?.keys() ?? [], content].join(" "));
   const needed = new Set(terms(goal));
+  const weights = guidance(root, scope, goal);
   const scores = new Map<string, { total: number; reason: string }>();
   for (const { item: { path }, score } of ranked) {
     const hits = (words: string) => new Set(terms(words).filter((term) => needed.has(term))).size;
@@ -35,7 +37,7 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
     const pathMatch = hits(path);
     const penalty = files[path].facts.legacy ? 0.1 : files[path].facts.tests ? 0.65 : 1;
     scores.set(path, {
-      total: (score + symbolMatch * 3 + pathMatch * 5) * penalty,
+      total: (score + symbolMatch * 3 + pathMatch * 5) * penalty * (1 + Math.max(-3,Math.min(3,weights.get(path) ?? 0))/10),
       reason: pathMatch ? "path" : symbolMatch ? "symbol" : "text",
     });
   }

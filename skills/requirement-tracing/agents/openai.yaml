@@ -1,0 +1,4 @@
+interface:
+  display_name: "Requirement Tracing"
+  short_description: "Link each acceptance criterion to current evidence"
+  default_prompt: "Use $requirement-tracing to link each acceptance criterion to current evidence."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Performance Engineering"
+  short_description: "Measure latency and resource tradeoffs under load"
+  default_prompt: "Use $performance-engineering to measure latency and resource tradeoffs under load."

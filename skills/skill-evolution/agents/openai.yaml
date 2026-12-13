@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Evolution"
+  short_description: "Test focused skill changes against a baseline"
+  default_prompt: "Use $skill-evolution to test focused skill changes against a baseline."

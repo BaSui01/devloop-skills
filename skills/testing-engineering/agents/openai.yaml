@@ -1,0 +1,4 @@
+interface:
+  display_name: "Testing Engineering"
+  short_description: "Select effective regression tests for changed behavior"
+  default_prompt: "Use $testing-engineering to select effective regression tests for changed behavior."

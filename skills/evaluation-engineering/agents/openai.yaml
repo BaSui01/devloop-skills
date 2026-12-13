@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evaluation Engineering"
+  short_description: "Compare controlled trials and catch regressions"
+  default_prompt: "Use $evaluation-engineering to compare controlled trials and catch regressions."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Security Engineering"
+  short_description: "Verify authorization and sensitive data boundaries"
+  default_prompt: "Use $security-engineering to verify authorization and sensitive data boundaries."

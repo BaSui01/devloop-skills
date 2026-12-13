@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release Engineering"
+  short_description: "Verify packages and rehearse release recovery"
+  default_prompt: "Use $release-engineering to verify packages and rehearse release recovery."

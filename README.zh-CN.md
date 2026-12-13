@@ -6,7 +6,7 @@
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-19-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-36-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -52,6 +52,10 @@ npx devloop-skills@latest task status
 | `task --help` | 查看队列、角色简报、恢复、失败诊断、证据与完成操作 |
 | `run --resume --host snow-cli -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
 | `validate` | 校验技能和文档结构 |
+
+## 0.5.0 持续学习
+
+用 `devloop-skills suite` 运行 100 个离线场景，打开仪表盘查看 16 项指标。[进化与验收指南](EVOLUTION.md) 介绍任务复盘、经验审核、跨宿主对比、技能评测和回滚。[业务规则与技术债](GOVERNANCE.md) 提供状态机和审计历史示例。
 
 ## 0.4.2 工程工具
 
@@ -113,6 +117,23 @@ npx devloop-skills@latest task status
 | [`ui-verification`](skills/ui-verification/SKILL.md) | 布局、间距、颜色或响应式缺陷 | 量化几何、运行时证据、最小修改、同一路径复验 |
 | [`skill-install`](skills/skill-install/SKILL.md) | 技能链接，或安装/更新/卸载技能 | 核实来源、选择作用域、安装、回读结果 |
 | [`handoff`](skills/handoff/SKILL.md) | 会话结束，换 Agent 继续 | 压缩状态、决策与下一步 |
+| [`evaluation-engineering`](skills/evaluation-engineering/SKILL.md) | 设计基准或对照实验 | 可复现的基线、差异和退化项 |
+| [`continuous-learning`](skills/continuous-learning/SKILL.md) | 从成败和纠正中学习 | 限定范围、复核来源的候选经验 |
+| [`skill-evolution`](skills/skill-evolution/SKILL.md) | 改进技能或回滚退化 | 候选补丁、对照结果和恢复依据 |
+| [`requirement-tracing`](skills/requirement-tracing/SKILL.md) | 多项需求验收 | 需求、实现、验证和缺口逐项对应 |
+| [`code-review`](skills/code-review/SKILL.md) | 独立审查代码变更 | 定位触发条件、影响与验证缺口 |
+| [`architecture-engineering`](skills/architecture-engineering/SKILL.md) | 架构设计或模块拆分 | 依赖方向、所有权与迁移顺序 |
+| [`testing-engineering`](skills/testing-engineering/SKILL.md) | 测试设计或回归选择 | 按风险选择测试并验证缺陷检出能力 |
+| [`database-engineering`](skills/database-engineering/SKILL.md) | 数据库迁移和事务变更 | 兼容性、并发一致性与恢复验证 |
+| [`security-engineering`](skills/security-engineering/SKILL.md) | 权限、租户或隐私策略变更 | 服务端拒绝路径与数据边界验证 |
+| [`performance-engineering`](skills/performance-engineering/SKILL.md) | 性能瓶颈或回归 | 对照负载与资源开销 |
+| [`refactoring`](skills/refactoring/SKILL.md) | 渐进式重构 | 兼容路径与行为对照 |
+| [`api-contract-engineering`](skills/api-contract-engineering/SKILL.md) | 接口版本或契约演进 | 兼容矩阵与消费者同步 |
+| [`product-understanding`](skills/product-understanding/SKILL.md) | 产品目标或用户旅程梳理 | 可观察结果、例外和范围 |
+| [`observability`](skills/observability/SKILL.md) | 运行问题定位或埋点设计 | 可验证的链路和低基数指标 |
+| [`release-engineering`](skills/release-engineering/SKILL.md) | 版本发布或回滚 | 包内容、兼容性和恢复检查 |
+| [`technical-debt`](skills/technical-debt/SKILL.md) | 技术债分析和治理排序 | 按变更频率、缺陷与成本排优先级 |
+| [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | 维护文档与示例 | 验证命令、链接与版本差异 |
 | [`retro`](skills/retro/SKILL.md) | 「复盘」「有什么可改进」 | 环境改进建议，最严重的排在前面 |
 | [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | 开发或审查 Web UI、HTML、CSS 或浏览器 API | Baseline 现代 Web 标准、原生语义化、无障碍与零过时 Hack |
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19、TypeScript、Vite 或 pnpm 单仓开发 | 严格类型边界、消除请求瀑布、Bundle 拆分与组件组合 |
