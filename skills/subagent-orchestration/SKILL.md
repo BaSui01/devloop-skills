@@ -27,7 +27,7 @@ Goal: multiply throughput on genuinely independent work without merge conflicts,
 
 | Platform | Native Mechanism | Isolation & Roles |
 | --- | --- | --- |
-| **Snow App** | `sub-agents-activate` / `sub-agents-continue` / `sub-agents-getResult` | Snow App has no hardcoded built-in dev subagents; configure custom subagent profiles (e.g., `researcher`, `implementer`, `browser-verifier`, `reviewer` from `templates/subagents/`). Always pass `acceptance` items for `onSubAgentComplete`. |
+| **Snow App** | `sub-agents-activate` / `sub-agents-continue` / `sub-agents-getResult` | Built-in fallback is `agent_general` (`["*"]`). Specialized subagents (`researcher`, `implementer`, `browser-verifier`, `reviewer` in `templates/snow-agents/subagents.json`) are stored in Snow App's SQLite DB via `config-manage` (`scope=subAgents`, explicit `toolsJson` with `filesystem-read` or `grep-search`). Always pass `acceptance` items for `onSubAgentComplete`. |
 | **Antigravity** | `define_subagent` / `invoke_subagent` / `send_message` / `swarm` | Built-in `research` (read-only), `browser` (UI/MCP), `self`, plus custom roles via `define_subagent`. Use `Workspace: "share"` or `"branch"` for parallel writers; `"inherit"` for readers/verifiers. |
 | **Codex** | Native `.toml` subagents (`~/.codex/agents/<name>.toml` or `.codex/agents/<name>.toml`) & parallel `codex exec` in `git worktree` | Synced from `templates/codex-agents/*.toml` (`researcher`, `implementer`, `browser-verifier`, `reviewer`). Each worker runs with explicit `AGENTS.md` + verification gate. |
 
