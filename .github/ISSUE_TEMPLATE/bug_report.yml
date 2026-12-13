@@ -16,8 +16,16 @@ body:
         - decision-notes
         - plan-execute
         - diagnosing-bugs
+        - ui-verification
+        - skill-install
         - handoff
         - retro
+        - modern-web-guidance
+        - react-typescript-engineering
+        - browser-devtools-debugging
+        - backend-engineering
+        - subagent-orchestration
+        - CLI / platform adapters
         - other / repository
     validations:
       required: true
@@ -48,8 +56,8 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Snow App version, model, and operating system.
-      placeholder: Snow App 1.x, model name, Windows 11
+      description: Agent platform (Snow App / Antigravity / Codex), OS (Windows / macOS / Linux), and Node.js version.
+      placeholder: Antigravity / Codex / Snow App, Windows 11 / macOS / Ubuntu, Node 20
     validations:
       required: true
   - type: textarea
