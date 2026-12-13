@@ -1,0 +1,14 @@
+{
+  "id": "com.basui.devloop",
+  "name": { "default": "DevLoop", "zh-CN": "DevLoop 工程助手" },
+  "description": { "default": "Find code, plan changes and inspect DevLoop evidence in a local workspace." },
+  "version": "0.4.2",
+  "kind": "tool",
+  "renderMode": "esm",
+  "entry": "index.js",
+  "icon": "lucide:Workflow",
+  "mcpServers": {
+    "devloop": { "type": "stdio", "command": "devloop-skills", "args": ["mcp", "serve"] }
+  },
+  "skills": ["skills/devloop-app"]
+}

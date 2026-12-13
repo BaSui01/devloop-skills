@@ -1,6 +1,6 @@
 {
-  "schema": "snow-app-config-manage-subagents-v1",
-  "usage": "Run config-manage action=set scope=subAgents key=<agentId> projectId=\"\" value=<entry> inside Snow App",
+  "schema": "devloop-snow-cli-roles-v1",
+  "usage": "DevLoop generates Snow CLI role files under .snow/agents. Desktop roles use a separate tool set.",
   "agents": {
     "researcher": {
       "name": "Codebase Researcher",

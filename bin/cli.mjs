@@ -62,7 +62,7 @@ function isRunningFromNpxCache() {
 function printHelp() {
   console.log(`devloop-skills v${readPackageVersion()}
 
-Autonomous development framework for Snow App, Antigravity, and Codex.
+Autonomous development framework for Snow CLI, Snow App, Antigravity, and Codex.
 
 Usage:
   npx devloop-skills [command] [options]
@@ -82,7 +82,19 @@ Commands:
   activate    Configure host roles and hooks, or inspect with --status
   memory      Record, supersede or search decisions with source evidence
   watch       Refresh context and impact on edits or Git changes (--once for one pass)
-  audit       Inspect boundaries, conventions, design tokens and stale decisions
+  audit       Inspect boundaries and health trends (--deep --record)
+  context     Rank symbols, related files, tests, commands and project decisions
+  domain      Find business entities and registered endpoints
+  flow/trace  Trace a term, method or route to its source and consumers
+  contracts   Compare client calls and server registrations
+  learn       Mine, approve or reject scoped candidate lessons
+  test-plan   Find affected tests and uncovered paths
+  test        Run --affected / --regression, or --generate a test from cases
+  components  Inventory components, styles, layout and accessibility hints
+  parallel    Run an isolated worker DAG and verify integration before applying
+  mcp         Install or serve the local DevLoop MCP server
+  snow-app    Generate a Snow App plugin or config-manage setup plan
+  dashboard   Launch the local read-only engineering console
   benchmark   Exercise offline scenarios or a named local host
   uninstall   Remove synced skills from the selected scope/target
   list        List all bundled skills
@@ -90,14 +102,14 @@ Commands:
   validate    Validate skill frontmatter and documentation links
 
 Options:
-  --target <all|snow|antigravity|codex>   Target agent(s) (default: all)
+  --target <all|snow-cli|snow-app|antigravity|codex>   Target agent(s) (default: all)
   --scope <project|global>                Install scope (default: project)
   --mode <auto|copy|symlink|junction>     Sync mode (auto uses copy inside npx cache, junction on Win, symlink on Mac/Linux)
   --preset <full|minimal|frontend|debug>  Skill bundle preset (default: full)
   --skills <a,b,c>                        Explicit comma-separated skill list
   --project <path>                        Project directory when --scope project
   --with-rules / --no-rules               Inject closed-loop workflow rules (default: --with-rules)
-  --with-hooks / --no-hooks               Install Snow App workflow hook script (default: --with-hooks)
+  --with-hooks / --no-hooks               Install Snow CLI workflow hook script (default: --with-hooks)
   --with-agents / --no-agents             Install Codex .toml & Snow subagent templates (default: --with-agents)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
@@ -264,15 +276,15 @@ async function promptInteractive(opts) {
   const rl = createInterface({ input, output });
   try {
     console.log(`\ndevloop-skills v${readPackageVersion()} (${process.platform}/${process.arch})`);
-    console.log("Native setup for Snow App, Antigravity, and Codex.\n");
+    console.log("Native setup for Snow CLI, Snow App, Antigravity, and Codex.\n");
 
     if (!opts.explicitFlags.has("target")) {
       const ans = (
         await rl.question(
-          "1) Select target agent(s) [1=all (default), 2=snow, 3=antigravity, 4=codex]: ",
+          "1) Select target agent(s) [1=all (default), 2=snow-cli, 3=antigravity, 4=codex, 5=snow-app]: ",
         )
       ).trim();
-      const map = { "": "all", "1": "all", all: "all", "2": "snow", snow: "snow", "3": "antigravity", antigravity: "antigravity", "4": "codex", codex: "codex" };
+      const map = { "": "all", "1": "all", all: "all", "2": "snow-cli", "5": "snow-app", "snow-app":"snow-app", "snow-cli":"snow-cli", snow: "snow-cli", "3": "antigravity", antigravity: "antigravity", "4": "codex", codex: "codex" };
       opts.target = map[ans.toLowerCase()] ?? "all";
     }
 
@@ -325,11 +337,27 @@ Done! Quick-start prompts in Snow App / Antigravity / Codex:
 
 async function main() {
   const args = process.argv.slice(2);
+  const core = {
+    "snow-app": ["host-config", "runSnowApp"], mcp: ["mcp", "runMcp"], dashboard: ["dashboard", "runDashboard"],
+    parallel: ["parallel", "runParallel"], audit: ["health", "runHealth"],
+    components: ["design", "runDesign", true], test: ["testing", "runTesting", true],
+    "test-plan": ["testing", "runTesting", true],
+  };
+  for (const command of ["context", "domain", "contracts", "trace", "flow", "learn"]) {
+    core[command] = ["knowledge/index", "runKnowledge", true];
+  }
+  if (args[0] === "visual" && args[1] === "repair") {
+    return (await import("../dist/design.js")).runDesign(args.slice(1));
+  }
+  if (Object.hasOwn(core,args[0])) {
+    const [file, fn, keep] = core[args[0]];
+    return (await import(`../dist/${file}.js`))[fn](keep ? args : args.slice(1));
+  }
   const handlers = {
     graph: ["graph", "runGraph"], impact: ["graph", "runGraph"],
     visual: ["visual", "runVisual"], activate: ["activate", "runActivate"],
     memory: ["memory", "runMemory"], watch: ["watch", "runWatch"],
-    audit: ["audit", "runAudit"], benchmark: ["benchmark", "runBenchmark"],
+    benchmark: ["benchmark", "runBenchmark"],
   };
   if (Object.hasOwn(handlers, args[0])) {
     const [file, handler] = handlers[args[0]];
@@ -426,6 +454,10 @@ async function main() {
   if (!opts.dryRun) {
     const result = activateHosts(opts);
     for (const host of result.hosts) {
+      if (host.id === "snow-app") {
+        console.log("  Snow App: import and enable the desktop tool plugin. Run devloop-skills snow-app plugin to bind this project.");
+        continue;
+      }
       console.log(`  ${host.id}: ${host.roles.length} roles, ${host.hooks.length} hooks configured`);
       for (const issue of host.issues) console.warn("  " + issue);
     }

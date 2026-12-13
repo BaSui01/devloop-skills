@@ -10,7 +10,7 @@ const GUIDE = "rules/project-guide.md";
 const START = "<!-- devloop:context:start -->";
 const END = "<!-- devloop:context:end -->";
 const OLD_GUIDE = "cfbc1cf9a17366fdbfb00efcf28a23203eafe26fd8c0a83e9e6ae9cffcfb8ba1";
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 // Paths are hard-coded by the renderer. Never use a cached path to open a file.
 function readOutput(root, name) {

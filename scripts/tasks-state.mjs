@@ -121,6 +121,7 @@ function save(project, dir, state) {
   const receipt = {
     version: 1, taskId: task?.id ?? null, checks: task?.checks ?? [],
     artifacts: task?.artifacts ?? [], evidence: task?.evidence ?? [],
+    acceptance: task?.acceptance ?? [], usage: task?.usage ?? null,
   };
   atomic(join(dir, "verification.json"), JSON.stringify(receipt, null, 2) + "\n");
   atomic(join(dir, "current-task.json"), text);

@@ -2,12 +2,12 @@
 
 ![DevLoop Skills](assets/banner.svg)
 
-**A cross-agent autonomous development framework for Snow App, Antigravity and Codex.**
+**A cross-agent autonomous development framework for Snow CLI, Snow App, Antigravity and Codex.**
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
 ![Skills](https://img.shields.io/badge/skills-19-8b5cf6.svg)
-![Platform](https://img.shields.io/badge/platform-Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
+![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
 **English** | [简体中文](README.zh-CN.md)
@@ -28,7 +28,7 @@ npx devloop-skills@latest design
 npx devloop-skills@latest verify
 ```
 
-`init` installs the skills, rules, roles and project knowledge for all three hosts. Select one with `--target codex`, `--target snow` or `--target antigravity`. Preview with `--dry-run`. See [WORKFLOW.md](WORKFLOW.md) for host activation, evidence and project files.
+`init` installs the skills, rules, roles and project knowledge for all four hosts. Select one with `--target codex`, `--target snow-cli`, `--target snow-app` or `--target antigravity`. Preview with `--dry-run`. See [WORKFLOW.md](WORKFLOW.md) for host activation, evidence and project files.
 
 ## Run a task
 
@@ -39,7 +39,7 @@ npx devloop-skills@latest run "Implement refund filtering using the existing ord
 npx devloop-skills@latest task status
 ```
 
-Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antigravity|snow`). Normal provider billing and host permissions apply. The scope is an assignment for the agent. The host enforces actual permissions. DevLoop invokes your check directly, feeds failures back to the agent for diagnosis, and stops on a blocker or when the budget runs out.
+Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antigravity|snow-cli`). Normal provider billing and host permissions apply. The runner checks assigned paths before promoting edits from an isolated copy. The host enforces actual permissions. DevLoop invokes your check directly, feeds failures back to the agent for diagnosis, and stops on a blocker or when the budget runs out.
 
 | Command | Purpose |
 | --- | --- |
@@ -48,10 +48,20 @@ Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antig
 | `verify` | Check freshness without writing. Missing or stale context exits 1. |
 | `doctor` | Inspect files and identify activation steps that still need host confirmation. |
 | `task --help` | Manage modes, queues, handoffs, checks, evidence and resumption. |
-| `run --resume --host snow -- npm test` | Continue the current task in the same workspace with an explicit check. |
+| `run --resume --host snow-cli -- npm test` | Continue the current task in the same workspace with an explicit check. |
 | `validate` | Check skill metadata and documentation links. |
 
-## Project intelligence in 0.4.1
+## Engineering tools in 0.4.2
+
+Run `npm ci` and `npm run build` from source. Published packages contain compiled code. See [workflow and input formats](WORKFLOW.md#engineering-tools-in-042).
+
+- Use `dashboard --port 4317` to review task progress, budget, dependencies, UI baselines, evidence and audits locally.
+- Use `context "goal"`, `domain`, `flow`, `trace`, `contracts`, `components` and `audit --deep --record` to investigate changes. Use `learn mine` and `learn list` to review lessons.
+- Use `parallel --plan jobs.json --host codex --jobs 2 -- node check.mjs` for independent changes. Limit model calls and elapsed time separately. Prices are estimated from explicit configuration.
+- Use `test-plan`, `test --generate cases.json`, `test --affected` and `test --regression`. Preview simple CSS corrections with `visual repair` before applying them.
+- Snow CLI uses `--target snow-cli` with `snow` as its alias. Snow App uses `--target snow-app`. Export a project-specific MCP tool plugin via `snow-app plugin`, import the output directory in the desktop app and enable it for that project. Use the app session for desktop handoff.
+
+## Project intelligence
 
 | Goal | Command |
 | --- | --- |
@@ -60,7 +70,7 @@ Use an authenticated local CLI (`codex`, `agy` or `snow` for `--host codex|antig
 | Capture a Chrome baseline | `devloop-skills visual capture --name orders --url http://localhost:3000/orders` |
 | Compare both themes and viewports | Repeat the same command with `compare` in place of `capture` |
 | Inspect native roles and hooks | `devloop-skills activate --status --probe` |
-| Preview role and host selection | `devloop-skills run "Orders UI and API" --team auto --host codex --assign reviewer=snow --dry-run -- npm test` |
+| Preview role and host selection | `devloop-skills run "Orders UI and API" --team auto --host codex --assign reviewer=snow-cli --dry-run -- npm test` |
 | Find prior decisions | `devloop-skills memory search orders` |
 | Reconcile Git and filesystem changes | `devloop-skills watch --once`. Omit `--once` to keep watching. |
 | Check boundaries and design rules | `devloop-skills audit --json` |
@@ -90,7 +100,7 @@ Initialization configures supported native role files and hooks. Use `activate` 
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19, TypeScript, Vite, or pnpm monorepo work | Strict type safety, zero request waterfalls, bundle splitting, clean composition |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | Live browser, React DevTools, LCP, or memory debugging | Console/Network triage, React tree inspection, performance traces via DevTools MCP or Playwright |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go or Java (Spring Boot) backend development | Clean module boundaries, transactions, idempotency, error handling, test gates |
-| [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | Parallel multi-module research, disjoint batches, or diff review | Disjoint file ownership, self-contained briefs, evidence-gated acceptance across Snow App, Antigravity, and Codex |
+| [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | Parallel multi-module research, disjoint batches, or diff review | Disjoint file ownership, self-contained briefs, evidence-gated acceptance across Snow CLI, Snow App, Antigravity, and Codex |
 
 ## Install
 
@@ -106,7 +116,7 @@ npx github:BaSui01/devloop-skills
 # Non-interactive full install into current project (recommended default) + rules + pitfalls guide
 npx devloop-skills@latest install --yes
 
-# Or install globally across Snow App, Antigravity, and Codex
+# Or install globally across Snow CLI, Snow App, Antigravity, and Codex
 npx devloop-skills@latest install --target all --scope global --with-rules --yes
 
 # Inspect local installation & rules
@@ -125,7 +135,7 @@ The install record pins a commit SHA. Reinstall to pick up updates.
 
 ### Multi-Agent & Cross-OS Sync (Windows / macOS / Linux)
 
-Supports **Snow App**, **Antigravity**, and **Codex** natively on **Windows, macOS, and Linux**:
+Supports **Snow CLI**, **Snow App**, **Antigravity**, and **Codex** natively on **Windows, macOS, and Linux**:
 
 ```bash
 git clone https://github.com/BaSui01/devloop-skills.git

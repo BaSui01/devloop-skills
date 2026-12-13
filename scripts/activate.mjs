@@ -22,9 +22,9 @@ const events = {
 };
 
 function base(id, opts) {
-  if (opts.scope === "project") return join(opts.projectDir, id === "antigravity" ? ".agents" : "." + id);
+  if (opts.scope === "project") return join(opts.projectDir, { antigravity: ".agents", "snow-cli": ".snow", codex: ".codex" }[id]);
   if (id === "codex") return resolveCodexHome();
-  return id === "snow" ? resolveSnowHome() : resolveGeminiHomes().geminiConfigHome;
+  return id === "snow-cli" ? resolveSnowHome() : resolveGeminiHomes().geminiConfigHome;
 }
 
 function readSafe(file, opts) {
@@ -48,7 +48,7 @@ function writeSafe(file, contents, opts) {
 function markdown(id, name) {
   const role = roles[name];
   const yaml = ["---", "name: " + name, "description: " + JSON.stringify(role.description)];
-  if (id === "snow") {
+  if (id === "snow-cli") {
     yaml.push("id: " + name, "tools:", ...role.toolsJson.map((tool) => "  - " + tool));
   }
   const body = [...yaml, "---", "", "# System Prompt", "", role.systemPrompt, ""].join("\n");
@@ -91,7 +91,7 @@ function hookCommand(opts, mode) {
   const global = opts.scope === "global";
   let file = ".snow/hooks/snow-workflow-hook.mjs";
   if (global) {
-    const source = join(base("snow", opts), "hooks", "snow-workflow-hook.mjs");
+    const source = join(base("snow-cli", opts), "hooks", "snow-workflow-hook.mjs");
     if (/[\r\n]/.test(source) || (process.platform === "win32" && /["%!]/.test(source))) {
       throw new Error("Unsupported characters in Snow hook directory");
     }
@@ -108,7 +108,7 @@ function hookDocument(text, event) {
 }
 
 function configureSnow(opts, report, plan) {
-  const hooks = join(base("snow", opts), "hooks");
+  const hooks = join(base("snow-cli", opts), "hooks");
   if (!opts.remove) {
     for (const [file, src] of [
       ["snow-workflow-hook.mjs", "scripts/snow-workflow-hook.mjs"],
@@ -174,7 +174,7 @@ function probe(id, opts) {
     }
     return result.error?.code === "ENOENT" ? "unavailable" : "unverified";
   }
-  if (id === "snow") {
+  if (id === "snow-cli") {
     const result = run("snow", ["--version"]);
     return result.status === 0 ? "cli-present" : result.error?.code === "ENOENT" ? "unavailable" : "unverified";
   }
@@ -209,8 +209,14 @@ export function activateHosts(options = {}) {
   }
   const hosts = selectAdapters(opts.target).map(({ id }) => {
     const report = { id, roles: [], hooks: [], changes: [], issues: [], runtime: "unverified" };
+    if (id === "snow-app") {
+      const file = join(base("snow-cli", opts), "devloop-app", "setup.json");
+      if (!opts.remove && opts.withAgents && !readSafe(file, opts)) report.issues.push("Missing App setup. Run install --target snow-app.");
+      report.runtime = "app-import-required";
+      return report;
+    }
     if (opts.withAgents) configureRoles(id, opts, report, plan);
-    if (opts.withHooks && id === "snow") configureSnow(opts, report, plan);
+    if (opts.withHooks && id === "snow-cli") configureSnow(opts, report, plan);
     return report;
   });
   if (!opts.status && !opts.dryRun) {
@@ -220,13 +226,14 @@ export function activateHosts(options = {}) {
     }
   }
   for (const host of hosts) {
+    if (host.id === "snow-app") { host.configured = false; continue; }
     host.configured = !opts.dryRun && !opts.remove && !host.issues.length;
     if (opts.probe && !opts.dryRun && !opts.remove) host.runtime = probe(host.id, opts);
   }
   return { ok: hosts.every((host) => host.issues.length === 0), scope: opts.scope, hosts };
 }
 
-export const activateHelp = 'devloop-skills activate [--target all|snow|codex|antigravity] [--project DIR] [--scope project|global] [--status] [--dry-run] [--probe] [--json]';
+export const activateHelp = 'devloop-skills activate [--target all|snow-cli|snow-app|codex|antigravity] [--project DIR] [--scope project|global] [--status] [--dry-run] [--probe] [--json]';
 
 export function runActivate(argv) {
   const opts = {};

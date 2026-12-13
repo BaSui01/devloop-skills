@@ -1,8 +1,8 @@
 {
   "name": "devloop-skills",
   "displayName": "DevLoop Skills",
-  "version": "0.4.1",
-  "description": "Cross-agent autonomous development framework for Codex, Antigravity and Snow App with local project knowledge, design references and resumable verified tasks.",
+  "version": "0.4.2",
+  "description": "Cross-agent autonomous development framework for Codex, Antigravity, Snow CLI and Snow App with local project knowledge, design references and resumable verified tasks.",
   "author": {
     "name": "BaSui01"
   },
@@ -11,6 +11,7 @@
   "keywords": [
     "agent-skills",
     "snow-app",
+    "snow-cli",
     "antigravity",
     "codex",
     "react",

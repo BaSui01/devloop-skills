@@ -2,12 +2,12 @@
 
 ![DevLoop Skills](assets/banner.svg)
 
-**跨 Agent 的自主开发框架，支持 Snow App、Antigravity 与 Codex。**
+**跨 Agent 的自主开发框架，支持 Snow CLI、Snow App、Antigravity 与 Codex。**
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
 ![Skills](https://img.shields.io/badge/skills-19-8b5cf6.svg)
-![Platform](https://img.shields.io/badge/platform-Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
+![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
 [English](README.md) | **简体中文**
@@ -28,7 +28,7 @@ npx devloop-skills@latest design
 npx devloop-skills@latest verify
 ```
 
-`init` 默认安装到当前项目，写入适用于三端的技能、工作流、角色和项目知识。可传 `--target codex`、`--target snow` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。
+`init` 默认安装到当前项目，写入适用于四端的技能、工作流、角色和项目知识。可传 `--target codex`、`--target snow-cli`、`--target snow-app` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。
 
 打开新会话，让 Agent 按项目原有风格新增一个列表。它应先定位同模块正在使用的页面、组件、权限边界和失败处理，再实现并验证。完整流程及三个宿主的启用步骤见 [WORKFLOW.md](WORKFLOW.md)。
 
@@ -41,7 +41,7 @@ npx devloop-skills@latest run "按现有订单模块的写法补上退款筛选"
 npx devloop-skills@latest task status
 ```
 
-`run` 使用本机已登录的 `codex`、`agy` 或 `snow`，分别对应 `--host codex|antigravity|snow`。宿主保留本身的权限控制和模型计费。每次迭代由宿主编辑，CLI 执行你明确提供的检查。失败时将结果交还给宿主定位根因和修复。缺少必要决策或预算用尽时停下，保留现场。`--scope` 划分任务范围，文件权限由宿主控制。
+`run` 使用本机已登录的 `codex`、`agy` 或 `snow`，分别对应 `--host codex|antigravity|snow-cli`。宿主保留本身的权限控制和模型计费。每次迭代由宿主编辑，CLI 执行你明确提供的检查。失败时将结果交还给宿主定位根因和修复。缺少必要决策或预算用尽时停下，保留现场。`--scope` 划分任务范围，文件权限由宿主控制。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -50,10 +50,36 @@ npx devloop-skills@latest task status
 | `verify` | 只读校验项目知识，缺失或过期时退出码为 1 |
 | `doctor` | 查看各端安装情况，区分已复制的模板与尚未验证的启用状态 |
 | `task --help` | 查看队列、角色简报、恢复、失败诊断、证据与完成操作 |
-| `run --resume --host snow -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
+| `run --resume --host snow-cli -- npm test` | 使用同一工作区的现有任务恢复开发，重新指定验收命令 |
 | `validate` | 校验技能和文档结构 |
 
-## 0.4.1 项目分析、协作与验收
+## 0.4.2 工程工具
+
+源码开发先执行 `npm ci` 和 `npm run build`。npm 发布包已包含编译结果。
+
+| 功能 | 命令 |
+| --- | --- |
+| 中文只读控制台 | `devloop-skills dashboard --port 4317` |
+| 上下文、同类实现与测试推荐 | `devloop-skills context "订单金额" --max-tokens 4000` |
+| 业务与前后端关联 | `devloop-skills domain`、`devloop-skills trace "GET /api/orders"`、`devloop-skills contracts` |
+| 组件、布局和无障碍 | `devloop-skills components` |
+| 视觉修复预览 | `devloop-skills visual repair --css src/main.css --name orders --selector .row --url http://localhost:3000/orders` |
+| 回归计划与生成 | `devloop-skills test-plan`、`devloop-skills test --generate cases.json` |
+| 影响测试与全量回归 | `devloop-skills test --affected`、`devloop-skills test --regression` |
+| 并行开发 | `devloop-skills parallel --plan jobs.json --host codex --jobs 2 -- node check.mjs` |
+| 候选经验 | `devloop-skills learn mine`、`devloop-skills learn list`、`devloop-skills learn approve ID` |
+| 审计历史 | `devloop-skills audit --deep --record` |
+| MCP 服务 | `devloop-skills mcp serve` |
+
+`run` 在临时源码副本执行本机模型任务，核对编辑范围并保护待提交文件。可单独设置 `--max-calls` 和 `--max-seconds`。同时提供 `--cost-per-call-usd` 与 `--max-cost-usd` 可按每次调用估价限额。视觉修复默认预览，添加 `--apply` 才会尝试修正可唯一定位的 CSS 值，并在复测失败时撤回本次修改。
+
+### 分别使用 Snow CLI 和 Snow App
+
+- 终端版执行 `devloop-skills init --target snow-cli`，再用 `devloop-skills mcp install --target snow-cli` 合并项目 MCP 设置。旧版 `snow` 参数仍指向终端版。
+- 桌面版执行 `devloop-skills init --target snow-app` 和 `devloop-skills snow-app plugin`。在 Snow App 的插件管理页从输出目录安装，并为目标项目启用工具插件。每个项目有独立的插件 ID 与 MCP 根目录。
+- `--host snow-app` 默认将任务留给桌面端接手。应用会话发现插件工具后用 `task_resume` 和 `task_dispatch` 读取任务。用应用内的 `config-manage` 核对与合并子代理和 Hook 配置，`devloop-skills snow-app setup --json` 可查看建议配置。框架不会直接写入应用数据库。
+
+## 项目分析、协作与验收
 
 | 需求 | 从项目根目录执行 |
 | --- | --- |
@@ -62,7 +88,7 @@ npx devloop-skills@latest task status
 | 采集本机 Chrome 视觉基线 | `devloop-skills visual capture --name orders --url http://localhost:3000/orders` |
 | 比对深浅主题、两种视口和实际 DOM 样式 | 将上一条的 `capture` 换成 `compare` |
 | 核对角色、Hook 和宿主发现情况 | `devloop-skills activate --status --probe` |
-| 预览按任务选择的角色与宿主 | `devloop-skills run "订单查询 API 和前端" --team auto --host codex --assign reviewer=snow --dry-run -- npm test` |
+| 预览按任务选择的角色与宿主 | `devloop-skills run "订单查询 API 和前端" --team auto --host codex --assign reviewer=snow-cli --dry-run -- npm test` |
 | 检索决策与历史依据 | `devloop-skills memory search 订单` |
 | 按文件与 Git 变更更新受影响的知识 | `devloop-skills watch --once`，去掉 `--once` 在前台持续监听 |
 | 审查项目约定、依赖边界与样式 | `devloop-skills audit --json` |
@@ -92,7 +118,7 @@ npx devloop-skills@latest task status
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19、TypeScript、Vite 或 pnpm 单仓开发 | 严格类型边界、消除请求瀑布、Bundle 拆分与组件组合 |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
-| [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配三端原生子代理） |
+| [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配四端原生子代理） |
 
 ## 安装
 
@@ -108,10 +134,10 @@ npx github:BaSui01/devloop-skills
 # 静默一键安装到当前项目（推荐默认，含规则与项目避坑指南模板）
 npx devloop-skills@latest install --yes
 
-# 或全局安装到 Snow App / Antigravity / Codex
+# 或全局安装到 Snow CLI / Snow App / Antigravity / Codex
 npx devloop-skills@latest install --target all --scope global --with-rules --yes
 
-# 检查本机三端安装与规则状态
+# 检查本机四端安装与规则状态
 npx devloop-skills@latest doctor --scope global
 ```
 
@@ -125,9 +151,9 @@ npx devloop-skills@latest doctor --scope global
 
 安装记录会固定一个 commit SHA，更新需要重新安装。
 
-### 三端 × 三系统原生同步（Windows / macOS / Linux）
+### 四端 × 三系统原生同步（Windows / macOS / Linux）
 
-原生支持 **Windows、macOS、Linux** 三大系统下的 **Snow App、Antigravity 与 Codex**：
+原生支持 **Windows、macOS、Linux** 三大系统下的 **Snow CLI、Snow App、Antigravity 与 Codex**：
 
 ```bash
 git clone https://github.com/BaSui01/devloop-skills.git

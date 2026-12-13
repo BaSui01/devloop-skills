@@ -19,7 +19,8 @@ Goal: diagnose live runtime issues in real browsers with concrete network, conso
 ## Native Tooling by Agent
 
 - **Antigravity**: `chrome-devtools` MCP (`list_pages`, `new_page`, `navigate_page`, `take_snapshot`, `take_screenshot`, `list_console_messages`, `list_network_requests`, `get_network_request`, `get_css_styles`, `evaluate_script`, `performance_start_trace`, `performance_stop_trace`).
-- **Snow App**: `browser-create`, `browser-navigate`, `browser-evaluate`, `browser-screenshot`, `browser-devtools` (`console`, `network`, `trace`).
+- **Snow App**: inspect available browser-tab, browser-page, browser-interact, browser-inspect and browser-devtools actions.
+- **Snow CLI**: `browser-create`, `browser-navigate`, `browser-evaluate`, `browser-screenshot`, `browser-devtools` (`console`, `network`, `trace`).
 - **Codex**: Chrome DevTools MCP tools, Playwright (`npx playwright`), or `agent-react-devtools` CLI when installed.
 
 ## 1. Console & Network Triage

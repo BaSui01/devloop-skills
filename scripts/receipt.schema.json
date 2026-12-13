@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "devloop": { "type": "string", "enum": ["ready", "blocked"] },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "cause": { "type": "string" },
+    "reason": { "type": "string" }
+  },
+  "required": ["devloop", "evidence", "cause", "reason"]
+}

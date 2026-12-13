@@ -15,3 +15,5 @@ Start at the target workspace. Read its instructions and `.agents/rules/project-
 4. Pass the owning module, nearest maintained analogue, shared contracts, affected consumers, verification path and remaining unknowns to the implementer. Load `business-understanding` only for domain semantics, `project-conventions` for local coding choices and `design-system` for rendered UI.
 
 If the index conflicts with current code, inspect the owner and use `context-management` for repair. Missing or partial scans are a reason to check source directly.
+
+Use devloop-skills context with the task goal and relevant --scope flags. Check the ranked suggestions against source. Use domain, trace and contracts for cross-layer links, including unmatched methods.

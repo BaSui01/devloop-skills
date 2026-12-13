@@ -7,8 +7,8 @@ export function resolveSnowHome() {
 }
 
 export const snowAdapter = {
-  id: "snow",
-  displayName: "Snow App",
+  id: "snow-cli",
+  displayName: "Snow CLI",
 
   skillsDir(scope, projectDir) {
     return scope === "global"
@@ -21,7 +21,8 @@ export const snowAdapter = {
       scope === "global"
         ? join(resolveSnowHome(), "ROLE.md")
         : join(projectDir, ".snow", "ROLE.md");
-    return [{ name: "snow", file }];
+    if (scope === "global") return [{ name: "snow-cli", file }];
+    return [{ name: "snow-cli", file: join(projectDir, "ROLE.md") }, { name: "snow-cli-legacy", file }];
   },
 
   extraFiles({ scope, projectDir, withHooks, withAgents, repoRoot }) {
@@ -50,8 +51,8 @@ export const snowAdapter = {
     const hookPath = join(baseDir, "hooks", "snow-workflow-hook.mjs");
     const subagentsTpl = join(baseDir, "subagents.recommended.json");
     return [
-      `Snow workflow hook : ${existsSync(hookPath) && existsSync(join(baseDir, "hooks", "verify-notes.mjs")) ? "files installed, activation unverified" : "missing or incomplete (install --with-hooks)"}`,
-      `Snow subagents cfg : ${existsSync(subagentsTpl) ? "role source installed" : "not installed (install --with-agents)"}`,
+      `Snow CLI workflow hook : ${existsSync(hookPath) && existsSync(join(baseDir, "hooks", "verify-notes.mjs")) ? "files installed, activation unverified" : "missing or incomplete (install --with-hooks)"}`,
+      `Snow CLI subagents cfg : ${existsSync(subagentsTpl) ? "role source installed" : "not installed (install --with-agents)"}`,
     ];
   },
 };

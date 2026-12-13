@@ -98,7 +98,8 @@ export function extract(path, text, truncated) {
   const ui = /^(?:[cm]?[jt]sx?|html?|vue|svelte|astro|css|s[ac]ss|less)$/.test(ext);
   const styles = /\.(?:[sc]ss|sass|less|css|vue|svelte|astro)$/.test(name);
   if (styles || /(?:^|\/)(?:styles?|themes?|tokens?|design-system|tailwind\.config)[./]/i.test(path)) add("styles", name);
-  if (/(^|\/)(deprecated|legacy|obsolete|old|archive)([./_-]|$)/i.test(path) || /@deprecated\b/i.test(text)) add("legacy", name);
+  if (/(^|\/)(deprecated|legacy|obsolete|old|archive)([./_-]|$)/i.test(path) ||
+      /^\s*(?:\/\*+|\*+|\/\/|#)\s*@deprecated\b/im.test(text)) add("legacy", name);
   if (code && /^(?:index|main|app|server|router|routes?|.*Application)\./i.test(name)) add("entry", name);
   if (code && /(?:^|\/)(?:components?|ui|pages?|views?|screens?|layouts?)\//i.test(path)) add("pages", name);
   if (/(?:^|\/)(?:tests?|__tests__|spec|e2e)\/|(?:\.test|\.spec|_test|Test)\./.test(path)) add("tests", name);

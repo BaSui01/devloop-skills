@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startDashboard } from "../dist/dashboard.js";
+import { findChrome, launchChrome } from "../scripts/visual/browser.mjs";
+
+async function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "devloop-view-"));
+  const server = await startDashboard(root);
+  const url = "http://127.0.0.1:" + server.address().port;
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const state = join(root, ".agents/state");
+  const put = (name, data) => writeFileSync(join(state, name + ".json"), JSON.stringify(data));
+  mkdirSync(state, { recursive: true });
+  return { url, put, root };
+}
+
+test("dashboard exposes only selected report fields to same-origin read requests", async (t) => {
+  const { url, put, root } = await fixture(t);
+  const headers = { "X-DevLoop-View": "1" };
+  const api = url + "/api/project";
+  assert.equal((await fetch(api)).status, 403);
+  assert.equal((await fetch(api, { headers: { ...headers, Origin: "https://other.test" } })).status, 403);
+  assert.equal((await fetch(api, { headers, method: "POST" })).status, 405);
+  assert.equal((await fetch(url + "/.agents/state/current-task.json")).status, 404);
+  assert.equal((await fetch(url + "/api/project?file=.env")).status, 404);
+  assert.equal((await (await fetch(api, { headers })).json()).current, null);
+  writeFileSync(join(root, ".env"), "PRIVATE_RAW");
+  put("current-task", { current: { goal: "Order API", acceptance: [{criterion: "scope", status: "PASSED"}],
+    checks: [{ gate: "unit", exitCode: 0, ok: true, output: "PRIVATE_RAW", command: "PRIVATE_RAW" }],
+    usage: { calls: 3, maxCalls: 7, estimatedCostUsd: 0.15 } } });
+  const body = await (await fetch(api, { headers })).text();
+  assert.ok(!body.includes("PRIVATE_RAW"));
+  const data = JSON.parse(body);
+  assert.equal(data.current.usage.calls, 3);
+  assert.equal(data.current.checks[0].gate, "unit");
+  assert.equal(data.current.acceptance[0].status, "PASSED");
+});
+
+test("dashboard supports graph navigation, filtering and narrow screens without console errors", { skip: !findChrome() }, async (t) => {
+  const { url, put } = await fixture(t);
+  put("graph", { nodes: ["app.ts", "client.ts", "contract.ts"].map(path => ({path})), edges: [
+    { from: "app.ts", to: "client.ts", kind: "call", line: 12 },
+    { from: "client.ts", to: "contract.ts", kind: "import", line: 1 },
+  ] });
+  put("current-task", { current: { goal: "Validate <script>test</script>", attempts: 1, budget: 4, phase: "working" } });
+  const browser = await launchChrome();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const failures = [];
+  page.on("pageerror", err => failures.push(err.message));
+  page.on("console", msg => { if (msg.type() === "error") failures.push(msg.text()); });
+  page.on("response", response => { if (response.status() >= 400) failures.push(response.url()); });
+  page.setDefaultTimeout(5000);
+  await page.goto(url);
+  await page.locator(".map").waitFor();
+  assert.equal(await page.locator(".focus b").textContent(), "client.ts");
+  assert.equal(await page.locator(".summary h3").textContent(), "Validate <script>test</script>");
+  await page.locator('a[href="#graph"]').first().click();
+  await page.getByRole("searchbox").fill("contract");
+  await page.locator("#items button").click();
+  assert.equal(await page.locator(".focus b").textContent(), "contract.ts");
+  await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/project")),
+    page.getByRole("button", {name: "刷新数据"}).click()]);
+  assert.equal(await page.getByRole("searchbox").inputValue(), "contract");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const tab of await page.locator("nav a").all()) {
+    const href = await tab.getAttribute("href");
+    await tab.click();
+    await page.locator('nav a[aria-current][href="' + href + '"]').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  }
+  assert.deepEqual(failures, []);
+});

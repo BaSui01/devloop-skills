@@ -95,7 +95,11 @@ export function analyzeTypeScript(files, graph) {
           : node.moduleSpecifier;
         if (spec && ts.isStringLiteral(spec)) {
           const target = resolve(spec.text, source.fileName);
-          if (target) graph.edges.push({ from: file, to: target.resolvedFileName.slice(1), kind: ts.isExportDeclaration(node) ? "export" : "import", line: line(node) });
+          const clause = node.importClause;
+          const named = clause?.namedBindings;
+          const typesOnly = node.isTypeOnly || clause?.isTypeOnly || (!clause?.name && named &&
+            ts.isNamedImports(named) && named.elements.length && named.elements.every((e) => e.isTypeOnly));
+          if (target) graph.edges.push({ from: file, to: target.resolvedFileName.slice(1), kind: typesOnly ? "type" : ts.isExportDeclaration(node) ? "export" : "import", line: line(node) });
           else if (spec.text.startsWith(".") && !/\.(css|svg|png|webp|woff2?)$/.test(spec.text)) {
             graph.warnings.push(file + ":" + line(node) + " relative module unresolved in this index");
           }

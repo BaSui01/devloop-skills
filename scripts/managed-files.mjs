@@ -75,8 +75,9 @@ export function readOwnership(opts, path, legacyItems) {
   }
   if (lock.managed && typeof lock.managed === "object" && !Array.isArray(lock.managed)) {
     for (const record of Object.values(lock.managed)) {
+      if (Array.isArray(record?.owners)) record.owners = record.owners.map((id) => id === "snow" ? "snow-cli" : id);
       if (!/^(?:link:)?[a-f0-9]{64}$/.test(record?.digest) || !Array.isArray(record.owners) ||
-          !record.owners.length || !record.owners.every((id) => ["codex", "antigravity", "snow"].includes(id))) {
+          !record.owners.length || !record.owners.every((id) => ["codex", "antigravity", "snow-cli", "snow-app"].includes(id))) {
         throw new Error("Invalid DevLoop ownership record: " + path);
       }
     }

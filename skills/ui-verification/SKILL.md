@@ -104,3 +104,5 @@ Read the real stylesheet or component source before editing; do not add `!import
 ## Output
 
 URL, viewport, selector, the wrong number and its expected value, the layer, the changed files, before/after screenshots, console and network result, and any breakpoint still unverified.
+
+Use visual repair with --css and the same baseline recipe for an isolated CSS deviation. Preview, check the selector and apply only within the authorized scope. Verify the new screenshot and rollback result.

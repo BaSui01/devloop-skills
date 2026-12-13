@@ -32,14 +32,14 @@ test("native role discovery, enabled Snow hooks and read-back are idempotent", (
   put(".agents/notes/proposed/.gitkeep", "");
   const result = activate();
   assert.ok(result.ok);
-  assert.deepEqual(result.hosts.map((entry) => entry.roles.length), [8, 8, 8]);
-  assert.equal(result.hosts.find((h) => h.id === "snow").hooks.length, 4);
+  assert.deepEqual(result.hosts.map((entry) => entry.roles.length), [8, 0, 8, 8]);
+  assert.equal(result.hosts.find((h) => h.id === "snow-cli").hooks.length, 4);
   assert.match(read(role), /^---\nname: designer\n/);
   assert.match(read(".snow/agents/reviewer.md"), /\nid: reviewer\ntools:\n  - filesystem-read\b/);
   const command = JSON.parse(read(mark)).onUserMessage[0].hooks[0];
   assert.ok(command.enabled);
   assert.match(command.command, /snow-workflow-hook\.mjs classify --inject/);
-  assert.ok(activate().hosts.every((h) => h.changes.length === 0 && h.runtime === "unverified"));
+  assert.ok(activate().hosts.every((h) => h.changes.length === 0 && ["unverified", "app-import-required"].includes(h.runtime)));
   assert.ok(activate({ status: true }).ok);
   const removal = activate({ remove: true });
   assert.ok(removal.ok && !existsSync(path(mark)) && !existsSync(path(role)));

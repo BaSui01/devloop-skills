@@ -1,10 +1,10 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Native Windows PowerShell launcher for syncing skills to Snow App, Antigravity, and Codex.
+    Native Windows PowerShell launcher for syncing skills to Snow CLI, Snow App, Antigravity, and Codex.
 #>
 param(
-    [ValidateSet("all", "snow", "antigravity", "codex")]
+    [ValidateSet("all", "snow", "snow-cli", "snow-app", "antigravity", "codex")]
     [string]$Target = "all",
     [ValidateSet("global", "project")]
     [string]$Scope = "global",

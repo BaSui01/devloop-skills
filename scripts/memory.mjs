@@ -2,7 +2,8 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import { parseArgs } from "node:util";
 import { randomUUID } from "node:crypto";
 import { projectPath, readData, revision, saveData } from "./project-files.mjs";
-import { checkRelative, evidenceFile } from "./tasks-state.mjs";
+import { evidenceFile } from "./tasks-state.mjs";
+import { contradicts, normalize, relevantMemory, scopePath, sensitive } from "../dist/knowledge/rank.js";
 
 const location = ".agents/knowledge/memory.json";
 const noteRoot = ".agents/notes/implemented";
@@ -30,7 +31,7 @@ function implemented(root) {
       if (lstatSync(full).size > 512 * 1024) continue;
       const doc = readFileSync(full, "utf8").replaceAll("\r\n", "\n");
       if (!/^Status: implemented\s*$/m.test(doc)) continue;
-      const summary = /^## Decision\s+([\s\S]*?)(?:\n## |$)/m.exec(doc)?.[1]?.trim().slice(0, 500);
+      const summary = doc.split(/^## Decision[ \t]*$/m)[1]?.split(/^## /m)[0]?.trim().slice(0, 500);
       const title = doc.split("\n")[0].replace(/^# (Agent Note: )?/, "");
       entries.push({ id: path, kind: "decision", text: [title, summary].filter(Boolean).join(" — "), stale: false });
     }
@@ -52,37 +53,50 @@ export function recall(root, query = "", { history = false } = {}) {
 }
 
 export function memoryBrief(root, goal, scope) {
-  const terms = [goal, ...scope].join(" ").toLowerCase().match(/[a-z0-9_-]{3,}|[\u3400-\u9fff]{2,}/g) ?? [];
-  return recall(root).map((e) => {
-    const words = [e.text, e.id, ...(e.sources ?? []).map((s) => s.path)].join(" ").toLowerCase();
-    const score = terms.filter((term) => words.includes(term)).length;
-    return { score, id: e.id, text: e.stale ? "Recheck " + e.changed.join(", ") : e.text.slice(0, 550) };
-  }).sort((a, b) => b.score - a.score).slice(0, 5);
+  return relevantMemory(recall(root), goal, scope);
+}
+
+// All writes, including approved learning candidates, go through this check.
+export function addMemory(root, text, values = {}) {
+  const ledger = records(root);
+  const kind = values.kind ?? "decision";
+  if (!text?.trim() || !normalize(text) || text.length > 2000 || sensitive(text) || !["decision", "pitfall", "rule"].includes(kind)) {
+    throw new Error("Supply a short decision, pitfall or rule without credentials");
+  }
+  const module = scopePath(values.module ?? ".");
+  const active = recall(root).filter((e) => e.sources && (e.module ?? ".") === module);
+  if (values.replaces && !active.some((e) => e.id === values.replaces)) throw new Error("Unknown or superseded memory ID in this module");
+  const sources = (values.source ?? []).map((s) => {
+    const file = scopePath(s);
+    if (file === location) throw new Error("A memory cannot cite its own ledger");
+    return evidenceFile(root, file);
+  });
+  for (const existing of active) {
+    if (existing.id === values.replaces) continue;
+    if (normalize(existing.text) === normalize(text)) {
+      if (!existing.stale && !values.replaces && JSON.stringify(existing.sources) === JSON.stringify(sources)) return existing;
+      throw new Error("Review existing evidence and supply --replaces " + existing.id + " to update it");
+    }
+    if (contradicts(existing.text, text)) throw new Error("Conflicting decision. Review before using --replaces " + existing.id);
+  }
+  const entry = { id: randomUUID(), kind, text: text.trim(), sources, replaces: values.replaces,
+    module: module === "." ? undefined : module, ...revision(root), at: new Date().toISOString() };
+  ledger.entries.push(entry);
+  saveData(root, location, ledger);
+  return entry;
 }
 
 export function runMemory(args) {
   const { values, positionals: [action = "list", text, extra] } = parseArgs({ args, allowPositionals: true, options: {
-    project: { type: "string" }, kind: { type: "string" }, source: { type: "string", multiple: true },
+    project: { type: "string" }, module: { type: "string" }, kind: { type: "string" }, source: { type: "string", multiple: true },
     replaces: { type: "string" }, history: { type: "boolean" }, json: { type: "boolean" }, help: { type: "boolean" },
   } });
-  if (values.help) return console.log('memory add "decision" [--kind decision|pitfall|rule] [--source path ...] [--replaces ID]\nmemory list|search [query] [--history] [--json] [--project DIR]');
+  if (values.help) return console.log('memory add "decision" [--kind decision|pitfall|rule] [--source path ...] [--module DIR] [--replaces ID]\nmemory list|search [query] [--history] [--json] [--project DIR]');
   const root = realpathSync(values.project ?? ".");
   if (extra || !["add", "list", "search"].includes(action)) throw new Error("Use memory --help");
   let entries;
   if (action === "add") {
-    const ledger = records(root);
-    const kind = values.kind ?? "decision";
-    if (!text?.trim() || text.length > 2000 || !["decision", "pitfall", "rule"].includes(kind)) throw new Error("Supply a short decision, pitfall or rule");
-    if (values.replaces && !recall(root).some((e) => e.id === values.replaces && e.sources)) throw new Error("Unknown or superseded memory ID");
-    const sources = (values.source ?? []).map((s) => {
-      const file = checkRelative(s);
-      if (file === location) throw new Error("A memory cannot cite its own ledger");
-      return evidenceFile(root, file);
-    });
-    const entry = { id: randomUUID(), kind, text: text.trim(), sources, replaces: values.replaces, ...revision(root), at: new Date().toISOString() };
-    ledger.entries.push(entry);
-    saveData(root, location, ledger);
-    entries = [entry];
+    entries = [addMemory(root, text, values)];
   } else entries = recall(root, text ?? "", values);
   if (values.json) return console.log(JSON.stringify(entries, null, 2));
   for (const entry of entries) console.log(entry.id, entry.kind, entry.superseded ? "[superseded]" : entry.stale ? "[recheck]" : "", entry.text);

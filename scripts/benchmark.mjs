@@ -7,7 +7,7 @@ import { analyzeProject, inspectContext } from "./context.mjs";
 import { executeTask } from "./tasks.mjs";
 
 export const benchmarkHelp = `Usage: devloop-skills benchmark [--case ID] [--json]
-       devloop-skills benchmark --host codex|snow|antigravity [--case ID] [--team] [--json]
+       devloop-skills benchmark --host codex|snow-cli|snow-app|antigravity [--case ID] [--team] [--json]
 
 Offline cases: design, drift, recovery, ownership. Host cases: reuse, access.
 Host cases invoke the configured model in disposable projects and can incur charges.
@@ -167,13 +167,14 @@ function parse(args) {
       options[flag.slice(2)] = value;
     } else throw new Error("Unknown benchmark option " + flag);
   }
-  check(!options.host || ["codex", "snow", "antigravity"].includes(options.host), "Unknown benchmark host");
+  check(!options.host || ["codex", "snow","snow-cli", "snow-app", "antigravity"].includes(options.host), "Unknown benchmark host");
   check(!options.team || options.host, "Use --team with --host");
   return options;
 }
 
 export function benchmark(args, invoke = dispatch) {
   const options = parse(args);
+  if (options.host === "snow-app" && !process.env.DEVLOOP_SNOW_APP_BRIDGE) throw new Error("Snow App live benchmarks require its own DEVLOOP_SNOW_APP_BRIDGE. Snow CLI is a different product.");
   const suite = options.host ? hosts : offline;
   const ids = options.case ? [options.case] : Object.keys(suite);
   check(ids.every((id) => Object.hasOwn(suite, id)), "Choose --case " + Object.keys(suite).join(", "));

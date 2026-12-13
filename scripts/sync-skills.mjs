@@ -75,16 +75,16 @@ export function parseArgs(argv) {
 function printHelp() {
   console.log(`Usage: node scripts/sync-skills.mjs [options]
 
-Cross-platform native sync via platform adapters (Snow App, Antigravity, Codex).
+Cross-platform native sync via platform adapters (Snow CLI, Snow App, Antigravity, Codex).
 
 Options:
-  --target <snow|antigravity|codex|all>   Target agent platform (default: all)
+  --target <snow-cli|snow-app|antigravity|codex|all>   Target agent platform (default: all)
   --scope <project|global>                Install into a project or globally (default: project)
   --mode <auto|symlink|junction|copy>     Sync mode (default: auto)
   --project <path>                        Project root when --scope project (default: cwd)
   --skills <a,b,c>                        Comma-separated skill names (default: all)
   --with-rules                            Idempotently inject closed-loop workflow rules
-  --with-hooks                            Install Snow App workflow hook script
+  --with-hooks                            Install Snow CLI workflow hook script
   --with-agents                           Install Codex .toml & Snow App subagent configs
   --dry-run                               Print planned actions without writing
   -h, --help                              Show help

@@ -17,7 +17,8 @@ devloop-skills verify
 | --- | --- | --- |
 | Codex | AGENTS.md, .agents/skills, .codex/agents/*.toml | `--host codex` uses `codex exec` with workspace writes |
 | Antigravity | AGENTS.md, .agents/skills, .agents/rules, .agents/devloop-roles | `--host antigravity` uses `agy --print`. Project roles are registered in .agents/agents. |
-| Snow App | .snow/ROLE.md, .snow/skills, .snow/hooks, .snow/subagents.recommended.json | `--host snow` uses `snow --ask`. Markdown roles and hook event files are installed under .snow/agents and .snow/hooks. |
+| Snow CLI | ROLE.md, .snow/skills, .snow/hooks, .snow/agents | `--host snow-cli` runs `snow --ask`. The legacy name `snow` maps to Snow CLI. |
+| Snow App | Shared skills and ROLE.md, per-project tool plugin, config-manage definitions | `--host snow-app` hands off work to the app. Import the plugin and enable its project scope. |
 
 Refresh the host session after installation. `doctor` reports files and local setup signals. Confirm role discovery and permissions inside the host. Each writer has a scope. The parent handles shared contracts, assigns disjoint work, integrates changes and repeats the combined checks. If a role is unavailable, its brief can guide the main agent directly.
 
@@ -38,7 +39,7 @@ devloop-skills task status
 
 The host receives a scoped brief and the location of project evidence. It returns a final JSON line with an observation per criterion, or a blocker. The parent checks the explicitly supplied program, records its exit status and a bounded output excerpt, and feeds failures back for diagnosis before retrying. The default budget allows three check attempts. `--timeout` controls the time limit per model invocation in seconds. The default is 600. Check processes have a separate timeout of 300 seconds. The host controls its own model budget and filesystem permissions.
 
-If interrupted, inspect `task status` and use `run --resume --host snow -- npm test` for the same working or failed task. Always specify the check again. The command must match the previous gate. If the task is already verified, inspect its evidence and complete it through the task interface. The driver stops when a check input named on the command line changes, the host cannot supply a valid result, or the budget is exhausted. Review the actual diff, indirect test dependencies and outcomes. A passing test only proves what it checks.
+If interrupted, inspect `task status` and use `run --resume --host snow-cli -- npm test` for the same working or failed task. Always specify the check again. The command must match the previous gate. If the task is already verified, inspect its evidence and complete it through the task interface. The driver stops when a check input named on the command line changes, the host cannot supply a valid result, or the budget is exhausted. Review the actual diff, indirect test dependencies and outcomes. A passing test only proves what it checks.
 
 ## Work through a queue in a host
 
@@ -68,11 +69,11 @@ Use `task resume` when returning to the same checkout. The parent owns .agents/s
 
 ## Reproduce the integration test
 
-Run `node scripts/evaluate-host.mjs codex`, `node scripts/evaluate-host.mjs snow` or `node scripts/evaluate-host.mjs antigravity` from a checkout. Each explicit call uses the configured provider in a disposable project. A shared order formatter and independent assertions verify whether the agent reused existing code, matched formatting and left the reference intact. Run `npm test` for offline scenarios including failed checks, expired evidence and recovery.
+Run `node scripts/evaluate-host.mjs codex`, `node scripts/evaluate-host.mjs snow-cli` or `node scripts/evaluate-host.mjs antigravity` from a checkout. Each explicit call uses the configured provider in a disposable project. A shared order formatter and independent assertions verify whether the agent reused existing code, matched formatting and left the reference intact. Run `npm test` for offline scenarios including failed checks, expired evidence and recovery.
 
 ## Native activation
 
-The CLI installer configures roles and Snow hooks automatically unless disabled with `--no-agents` or `--no-hooks`. Run `activate --status --probe` inside the project and optionally add `--scope global`. Use `activate` to repair a missing registration. Checks for host discovery do not run on installation. Reload your session if necessary. A CLI version check only proves Snow is installed. Codex prompt discovery verifies a skill. Antigravity can report visibility of all eight roles. These checks cannot attest to tool permissions for future tasks.
+The CLI installer configures roles and Snow hooks automatically unless disabled with `--no-agents` or `--no-hooks`. Run `activate --status --probe` inside the project and optionally add `--scope global`. Use `activate` to repair a missing registration. Checks for host discovery do not run on installation. Reload your session if necessary. A CLI version check only proves Snow CLI is installed. Codex prompt discovery verifies a skill. Antigravity can report visibility of all eight roles. These checks cannot attest to tool permissions for future tasks.
 
 A customized file is preserved and reported. Inspect the diff before resolving conflicts. Uninstall removes recognized registrations. Raw synchronization with scripts/sync-skills.mjs only stages the underlying files. Run the CLI activation step separately when using that entry point.
 
@@ -122,6 +123,69 @@ Use installed Chrome or set DEVLOOP_CHROME. Both invocations must specify the sa
 
 ## Role selection and evaluation
 
-Use `run --team auto --host codex --assign reviewer=snow "Implement an order API" -- npm test`. Preview with --dry-run. Based on the goal and scope, the CLI chooses a researcher, optional architect and designer, one or more specialist writers and independent verification roles. Sessions run sequentially, passing prior observations to subsequent roles. A blocked specialist stops the run. Read-only assignments are checked for source changes. The host enforces filesystem permissions. The check budget counts attempts, each of which can invoke multiple paid host sessions. Results are in .agents/state/team.json.
+Use `run --team auto --host codex --assign reviewer=snow-cli "Implement an order API" -- npm test`. Preview with --dry-run. Based on the goal and scope, the CLI chooses a researcher, optional architect and designer, one or more specialist writers and independent verification roles. Sessions run sequentially, passing prior observations to subsequent roles. A blocked specialist stops the run. Read-only assignments are checked for source changes. The host enforces filesystem permissions. The check budget counts attempts, each of which can invoke multiple paid host sessions. Results are in .agents/state/team.json.
 
 Use `benchmark --json` for four offline checks. Use `benchmark --host codex --case reuse --team` to measure a real team run with an isolated Git baseline. The second live case is access control (`--case access`). Omit --case for both. Each successful scenario earns one point. The percentage and durations describe these cases only.
+
+## Engineering tools in 0.4.2
+
+Install dependencies and compile with `npm ci` then `npm run build` for a source checkout. The released CLI includes the compiled TypeScript. Existing host scripts remain standalone.
+
+### Project intelligence
+
+```sh
+devloop-skills context "order status" --scope src --max-tokens 4000
+devloop-skills domain
+devloop-skills flow refund
+devloop-skills trace "GET /api/orders"
+devloop-skills contracts
+devloop-skills learn suggest "Use the existing order parser" --source src/orders.js --module src
+devloop-skills learn mine
+devloop-skills learn list
+devloop-skills learn approve <id>
+devloop-skills learn reject <id>
+```
+
+Context combines local text ranking, symbol and import relationships, relevant memories, peers and tests. The byte bound is a conservative estimate, not a provider tokenizer. Business traces and contract matches are static leads. Dynamic prefixes, middleware and data writes need runtime checks. Learning candidates stay separate from accepted decisions. Use --lesson to summarize a verified fix and --replaces to update a conflicting record.
+
+### Execution and isolation
+
+`--budget` counts check attempts. `--max-calls` counts model invocations, including blocked responses, across retries and resumption. Use --max-seconds for elapsed time. Estimate costs with --max-cost-usd and --cost-per-call-usd. Without a price the cost remains unknown. Protect local paths and limit role usage through .agents/rules/execution-policy.json.
+
+```json
+{"maxCalls":12,"maxSeconds":1800,"perRole":{"reviewer":2},"protectedFiles":["migrations","src/billing/rates.ts"]}
+```
+
+CLI writers work in disposable source copies. Existing Git changes, tests and protected paths are checked before promotion. The original checkout receives eligible changes for its actual check. Failed checks can leave those edits for diagnosis. Installed dependencies, local settings and ignored files may be absent in the copy. Copies isolate changes, not operating-system privileges. Keep host access controls enabled. A receipt must have observations and real gate results, but text cannot prove arbitrary business behavior. Use dedicated tests and required artifacts for hard requirements.
+
+Run independent batches with `devloop-skills parallel --plan jobs.json --host codex --jobs 2 -- node check.mjs`. Review the waves with --dry-run. The plan contains data only. The explicit gate must be runnable in a disposable integration copy. A failed integration check prevents promotion.
+
+```json
+{"workers":[
+  {"id":"service","goal":"Implement order filtering","scope":["src/api"],"role":"backend-developer"},
+  {"id":"form","goal":"Add filter controls","scope":["src/ui"],"role":"frontend-developer"},
+  {"id":"guide","goal":"Update help","scope":["docs"],"dependsOn":["service","form"]}
+]}
+```
+
+### Automated regression and visual correction
+
+Use `test-plan` with relative paths, then `test --affected` or `test --regression` to run supported checks. Linked suites include native Node, Go and Python unittest. Unsupported runners and uncovered targets need explicit follow-up. To write a Node assertion from a known input and expected result, save the example as cases.json and use `test --generate cases.json`. The expected value is specified by the caller.
+
+```json
+{"module":"src/orders.mjs","export":"formatId","cases":[{"name":"short id","args":[7],"expected":"#0007"}]}
+```
+
+Use `components` to inventory JSX, props, layout and accessibility hints. Capture a named baseline then preview `visual repair --name orders --selector .row --url http://localhost:3000/orders --css src/main.css`. Add --apply to correct a single unambiguous pixel value. A failed comparison rolls back this edit when safe. Token replacements, ambiguous rules and product changes remain review items.
+
+`audit --deep --record` adds duplicate, test gap, contract, unused export and style leads and a local history. `dashboard --port 4317` serves the read-only UI on the loopback address. Run `watch --once` first to populate dependency and source information.
+
+### MCP and Snow clients
+
+`mcp serve --project DIR` starts the stdio server. Default access is read-only. Enable task and memory updates with --allow-write, and browser comparison with --allow-browser. To supply a named check at server startup use `--gate 'unit=["node","--test"]'`. The client cannot supply an arbitrary executable. `mcp install --target codex` writes a project TOML entry. The antigravity target generates a JSON import file. Use the printed paths.
+
+Snow CLI loads shared skills, project ROLE.md, CLI agent files, event hooks, and .snow/settings.json. Use `init --target snow-cli` and `mcp install --target snow-cli`. Legacy snow remains the terminal alias.
+
+Snow App discovers shared skills and project rules and owns its own desktop configuration. Run `init --target snow-app` and `snow-app plugin`. Import the printed directory in the official App tool plugin settings, then enable it in the matching project. The exported MCP server is bound to this workspace. Use `snow-app setup` for config-manage role and hook definitions. Merge with existing records and check enabled values in the App. The CLI does not write the desktop database.
+
+With `run --host snow-app` the CLI leaves a task for the plugin to pick up via task_resume and task_dispatch. The desktop host performs the work in the selected project. Run an explicit task check and complete with evidence. This handoff follows desktop permissions, separate from the isolated CLI runner. Direct unattended execution or model benchmarking of Snow App requires an independently installed DEVLOOP_SNOW_APP_BRIDGE executable implementing the DevLoop prompt and receipt protocol.

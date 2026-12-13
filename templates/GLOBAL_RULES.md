@@ -10,6 +10,9 @@
 - 需要核对依赖时执行 `devloop-skills graph` 和 `devloop-skills impact <相对路径>`。查阅 `devloop-skills memory search <关键词>` 的已确认决定。跨提交恢复可用 `devloop-skills watch --once` 更新索引，检查变更和受影响的测试。
 - 用 `devloop-skills audit` 核对边界与项目规则。本机页面可用 `devloop-skills visual capture` 建立基线，再用 `visual compare` 对照同主题、视口和状态的截图与测量结果。只在授权多角色执行时使用 `run --team auto`。受派发的子任务不得递归启动运行器。
 
+- 复杂任务用 `devloop-skills context "目标"` 组装相关源码与测试，用 `trace` 和 `contracts` 核对业务路径。候选经验由 `learn` 管理，确认后再提升为长期约定。用 `test-plan` 确定回归范围，`audit --deep --record` 留下可追溯的质量快照。
+- 区分 Snow CLI 与 Snow App。终端使用 `snow-cli` 和 `snow --ask`。桌面端通过项目专属工具插件和 MCP 获取待办，用应用自带的 config-manage 管理角色和 Hook，不能把终端版测试当成桌面端验收。
+
 ### 自主推进
 
 - 按请求意图选择技能，不依赖特定关键词或某一宿主的 Hook。已授权且目标明确的开发默认使用 `autonomous-development`，简单改动直接完成。对照当前模块解决可查明的细节，只有影响产品语义、权限、不可逆操作等未决选择才通过 `grilling` 集中提问，继续推进不依赖答案的工作。

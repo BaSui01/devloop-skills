@@ -4,6 +4,21 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-13
+
+### Added
+
+- Strict TypeScript core for scoped execution, budgets, isolated parallel work, ranked context, business traces, evidence, test planning, UI repair, health reports, dashboard and MCP.
+- Node, Go and Python regression selection, generative Node test fixtures driven by expected inputs, and source-linked learning candidates with explicit review.
+- Local read-only dashboard, browser-verified CSS repair with rollback, component inventory and deep audit history.
+- Snow App tool plugin export and an MCP stdio server. Distinct Snow CLI and Snow App targets share skill discovery while keeping their registration methods separate.
+
+### Changed
+
+- Model calls, elapsed time, role limits, repeated blockers and configured price estimates are accounted for across resumptions. An unsupported claim cannot complete a gate.
+- `snow` remains a Snow CLI alias. The desktop app uses an explicit handoff through the project plugin. A CLI benchmark does not verify a desktop session.
+- Type-only edges are excluded from runtime import cycles. Deprecation detection targets annotations rather than occurrences in source strings.
+
 ## [0.4.1] - 2026-12-13
 
 ### Added

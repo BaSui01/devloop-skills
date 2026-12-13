@@ -25,3 +25,5 @@ The host agent makes decisions and uses tools. The DevLoop CLI persists task pro
 5. Run `devloop-skills task complete` only with current passing checks and verified criteria. Inspect status for the next authorized goal in continuous mode. Report files, exact checks, observed outcomes, remaining limitations and any blocked items.
 
 Do not expand permissions or scope to unblock a task. An automatic transition does not authorize a new external action.
+
+Use run --max-calls and --max-seconds to bound host invocations independently from validation attempts. A cost cap requires an explicit per-call price estimate. Verify actual changes against owned files, gate inputs and existing work. Snow App work can be picked up through its desktop MCP plugin.

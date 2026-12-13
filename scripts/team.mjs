@@ -3,7 +3,7 @@ import { saveData } from "./project-files.mjs";
 
 const reader = new Set(["researcher", "architect", "designer", "browser-verifier", "reviewer"]);
 const writer = new Set(["frontend-developer", "backend-developer", "implementer"]);
-const hosts = new Set(["codex", "snow", "antigravity"]);
+const hosts = new Set(["codex", "snow", "snow-cli", "snow-app", "antigravity"]);
 
 export function routing(goal, scope, { team = "single", host, assign = [] }) {
   if (!["auto", "single"].includes(team)) throw new Error("Select --team auto or single");

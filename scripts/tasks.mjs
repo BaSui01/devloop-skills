@@ -1,3 +1,4 @@
+import { acceptance, observation, limitsFor } from "../dist/execution.js";
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -42,7 +43,7 @@ const ROLES = new Map([
 const MODES = ["manual", "assisted", "autonomous", "continuous"];
 const repeatable = ["scope", "require", "accept", "evidence"];
 const flags = {
-  start: ["mode", "budget", "scope", "require", "accept"],
+  start: ["mode", "budget", "scope", "require", "accept", "check-digest"],
   add: ["mode", "budget", "scope", "require", "accept"],
   check: ["gate", "timeout"],
   extend: ["budget"],
@@ -105,8 +106,10 @@ function makeTask(opts) {
   requireValue(MODES.includes(mode), "Unknown task mode " + mode);
   requireValue(opts.subject && opts.subject.length <= 4000, "Supply a task goal");
   requireValue(mode !== "continuous" || opts.budget, "Continuous mode needs an explicit --budget");
+  if (opts["check-digest"]) requireValue(/^[a-f0-9]{64}$/.test(opts["check-digest"]), "Invalid verification digest");
   return {
     id: randomUUID(), goal: opts.subject, mode,
+    requiredCheck: opts["check-digest"],
     phase: ["manual", "assisted"].includes(mode) ? "awaiting-approval" : "working",
     budget: number(opts.budget ?? 6, "Budget", 100), attempts: 0,
     scope: opts.scope.length ? opts.scope.map(checkRelative) : ["."],
@@ -167,6 +170,7 @@ function runCheck(project, task, opts, persist) {
   const timeout = number(opts.timeout ?? 300, "Timeout", 3600) * 1000;
   const [program, ...args] = checkProgram(opts.command);
   const digest = createHash("sha256").update(JSON.stringify(opts.command)).digest("hex");
+  requireValue(!task.requiredCheck || task.requiredCheck === digest, "Handoff requires the original check command");
   const gate = opts.gate || digest.slice(0, 12);
   const prior = task.checks.find((c) => c.gate === gate);
   requireValue(!prior || prior.digest === digest, "This gate is bound to a different command");
@@ -251,10 +255,10 @@ function brief(task, role) {
 
 function advance(state, replacement) {
   if (state.current) {
-    const { id, phase, goal, attempts, evidence, artifacts, reason } = state.current;
+    const { id, phase, goal, attempts, evidence, artifacts, reason, usage } = state.current;
     const checks = state.current.checks.map(({ digest, exitCode, fingerprint, ok }) =>
       ({ digest, exitCode, fingerprint, ok }));
-    state.history.push({ id, phase, goal, attempts, evidence, artifacts, checks, reason });
+    state.history.push({ id, phase, goal, attempts, evidence, artifacts, checks, reason, usage });
     state.history = state.history.slice(-50);
   }
   state.current = replacement;
@@ -293,7 +297,15 @@ function transition(state, opts, project, persist) {
         }
         break;
       case "extend":
-        task.budget += number(opts.budget ?? opts.subject, "Extension", 100);
+        const extra = number(opts.budget ?? opts.subject, "Extension", 100);
+        task.budget += extra;
+        if (task.usage) {
+          task.usage.repeatBlocks = 0;
+          delete task.usage.lastBlock;
+          const cap = Math.min(500, task.usage.maxCalls + extra);
+          task.usage.maxCalls = limitsFor(project, { "max-calls": String(cap),
+            ...(task.usage.costPerCallUsd == null ? {} : {"cost-per-call-usd": String(task.usage.costPerCallUsd)}) }, task.budget, 1).maxCalls;
+        }
         requireValue(task.budget <= 100, "Total check budget cannot exceed 100");
         break;
       case "retry":
@@ -323,7 +335,7 @@ function transition(state, opts, project, persist) {
           "Missing required artifact. " + nextAction(task));
         requireValue(opts.evidence.length === task.criteria.length, "Supply one --evidence observation per --accept criterion");
         requireValue(task.mode !== "manual" || task.finalApproval === true, "Manual mode requires final approval");
-        task.evidence = opts.evidence;
+        task.evidence = opts.evidence.map(observation);
         task.phase = "completed";
         if (task.mode === "continuous" && state.queue.length) advance(state, state.queue.shift());
         break;
@@ -331,6 +343,7 @@ function transition(state, opts, project, persist) {
   }
   const current = state.current;
   const stale = reviewSnapshot(current, project);
+  if (current) current.acceptance = acceptance(current, stale);
   return {
     ok: receipt?.ok ?? true, task: current, queue: state.queue, receipt, brief: handoff, stale,
     next: nextAction(current, state.queue),
@@ -360,6 +373,7 @@ export async function runTask(argv) {
     if (task) {
       console.log(task.id, task.phase, "(" + task.mode + ")", task.goal);
       console.log("Checks: " + task.attempts + "/" + task.budget + ". Scope: " + task.scope.join(", "));
+      if (task.usage) console.log("Host calls:", task.usage.calls + "/" + task.usage.maxCalls, "Estimated USD:", task.usage.estimatedUsd ?? "unknown", "Deadline:", task.usage.deadline);
       if (task.criteria.length) console.log("Criteria:", task.criteria.join(" | "));
       if (stale.length) console.log("Repeat gates:", stale.join(", "));
       const last = receipt ?? task.checks.at(-1);
