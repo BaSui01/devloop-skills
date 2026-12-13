@@ -3,3 +3,14 @@ dist/
 dashboard/js/
 devloop-skills-*.tgz
 .agents/state/
+.agents/.devloop-lock.json
+.agents/agents/
+.agents/devloop-antigravity-mcp.json
+.agents/devloop-roles/
+.agents/knowledge/
+.agents/rules/
+.agents/skills/
+.codex/
+.snow/
+AGENTS.md
+ROLE.md
