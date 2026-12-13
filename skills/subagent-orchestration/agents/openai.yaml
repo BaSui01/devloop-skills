@@ -1,0 +1,6 @@
+interface:
+  display_name: "Subagent Orchestration"
+  short_description: "Coordinate parallel or specialized subagents with disjoint file ownership and evidence-gated acceptance across Snow App, Antigravity, and Codex."
+  default_prompt: "Use the $subagent-orchestration skill for this task."
+policy:
+  allow_implicit_invocation: true

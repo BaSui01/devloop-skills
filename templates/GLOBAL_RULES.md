@@ -9,6 +9,7 @@
 
 ### 2. 功能开发闭环
 - 需求或设计存在未决分支时，先通过 `grilling` 逐轮对齐（重要架构或跨文件取舍配合 `decision-notes` 落盘），再通过 `plan-execute` 冻结批次并逐步验收。
+- 多模块并行调研、互不重叠批次的并行实现或独立审查，遵循 `subagent-orchestration`（明确唯一文件负责人、独立工作区/Worktree 隔离与证据验收）。
 - 实现阶段按技术栈自动遵循对应工程规范：Go / Java 后端遵循 `backend-engineering`；React 19 / TypeScript / Vite 前端遵循 `react-typescript-engineering` 与 `modern-web-guidance`。
 - 前端与 UI 改动后，使用 `ui-verification`（几何数值、布局、截图对比）与 `browser-devtools-debugging`（Console、Network、React 状态、性能）在真实浏览器闭环验收。
 - 长会话结束或切换环境前使用 `handoff` 沉淀状态与下一步；反复踩坑时使用 `retro` 沉淀环境改进。

@@ -14,13 +14,14 @@ function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-test("listAvailableSkills returns all 12 skills", () => {
+test("listAvailableSkills returns all 13 skills", () => {
   const skills = listAvailableSkills();
-  assert.equal(skills.length, 12);
+  assert.equal(skills.length, 13);
   assert.ok(skills.includes("modern-web-guidance"));
   assert.ok(skills.includes("react-typescript-engineering"));
   assert.ok(skills.includes("browser-devtools-debugging"));
   assert.ok(skills.includes("backend-engineering"));
+  assert.ok(skills.includes("subagent-orchestration"));
 });
 
 test("every skill has Codex agents/openai.yaml", () => {
