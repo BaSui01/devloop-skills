@@ -63,55 +63,47 @@ function isRunningFromNpxCache() {
 function printHelp() {
   console.log(`devloop-skills v${readPackageVersion()}
 
-Autonomous development framework for Snow CLI, Snow App, Antigravity, and Codex.
+Autonomous Recursive Self-Evolution framework for Snow CLI, Snow App, Antigravity, and Codex.
 
 Usage:
   npx devloop-skills [command] [options]
 
-Commands:
-  init        Install project rules, roles and skills and analyze the repository
+Lifecycle & Daemon Commands:
+  init        Initialize skills, rules, roles, SQLite store, config & recovery baseline
   install     Interactive guided installer (default)
-  analyze     Index project structure, conventions, domain and interfaces
-  design      Refresh the index and show design tokens and reference components
-  refresh     Reconcile changed sources with managed project documents
-  verify      Check context freshness and managed reports without writing
+  doctor      Inspect installed skills, rules, SQLite, RecoveryKernel, daemon & adapters
+  status      Inspect runtime, queue, events, budget, metrics, canaries & generations
+  health      Run integrity and reliability health checks across SQLite, kernel & daemon
+  start|stop|restart|pause|resume   Manage background DevLoop runtime
+  daemon      install|uninstall|start|stop|pause|resume|restart|status|health|logs
+
+Autonomy, Learning & Evolution Commands:
+  autonomy    once|daemon|status — Run or inspect continuous learning & evolution scheduler
+  events      list|replay — Inspect or replay unified event bus records
+  queue       list|enqueue|retry|cancel|dlq — Manage persistent priority task queue
+  learn       mine|suggest|list|approve|reject — Mine and verify candidate lessons
+  knowledge   status|verify|maintain|sync-global|import-global — Manage long-term memory
+  evolve      status|analyze|report|history|propose|diff|evaluate|promote|rollback|feedback|diagnose|patterns|prevent|memories|share|import|research
+  research    status|run|discover — Discover autonomous improvement hypotheses
+  self        inspect|improve|verify — Self-inspection & isolated self-development
+  generations list|compare|run — Recursive meta-evolution generation lineage
+  versions    list|activate|rollback — Manage version lineage & RecoveryKernel
+  budget      status — Inspect multi-dimensional resource & cost budgets
+  config      show|explain|migrate — Inspect unified configuration & provenance
+  perf|soak   Measure local benchmarks or run accelerated/long-running stability checks
+
+Engineering & Project Commands:
+  analyze|design|refresh|verify   Index & verify project architecture, domain & design tokens
   task        Start, dispatch, check, resume or complete work (task --help)
   run         Drive a host with an explicit check and retry budget (run --help)
-  graph       Analyze declarations, imports, references and calls
-  impact      Trace affected consumers and tests from a relative path
-  visual      Capture or compare local browser baselines
-  activate    Configure host roles and hooks, or inspect with --status
-  memory      Record, supersede or search decisions with source evidence
-  watch       Refresh context and impact on edits or Git changes (--once for one pass)
-  audit       Inspect boundaries and health trends (--deep --record)
-  context     Rank symbols, related files, tests, commands and project decisions
-  domain      Find business entities and registered endpoints
-  flow/trace  Trace a term, method or route to its source and consumers
-  contracts   Compare client calls and server registrations
-  learn       Mine, approve or reject scoped candidate lessons
-  test-plan   Find affected tests and uncovered paths
-  test        Run --affected / --regression, or --generate a test from cases
-  components  Inventory components, styles, layout and accessibility hints
-  parallel    Run an isolated worker DAG and verify integration before applying
-  mcp         Install or serve the local DevLoop MCP server
-  snow-app    Generate a Snow App plugin or config-manage setup plan
-  dashboard   Launch the local read-only engineering console
-  matrix      Compare matching live host reports or run selected hosts
-  governance  Inspect domain rules, check transitions and rank debt
-  suite       Run offline scenarios and compare baselines
-  autonomy    Run or inspect the local evolution scheduler
-  evolve      Inspect trajectories, feedback, strategies and skill experiments
-  benchmark   Exercise offline scenarios or a named local host
-  uninstall   Remove synced skills from the selected scope/target
-  list        List all bundled skills
-  doctor      Inspect installed skills, rules, lockfile, and native adapters
-  sync-rules  Refresh just the managed rule blocks (supports --dry-run)
-  validate    Validate skill frontmatter and documentation links
+  graph|impact|watch|audit|context|domain|flow|trace|contracts|components|visual
+  test-plan|test|parallel|mcp|snow-app|dashboard|matrix|governance|suite|benchmark
+  activate|memory|sync-rules|uninstall|list|validate
 
 Options:
   --target <all|snow-cli|snow-app|antigravity|codex>   Target agent(s) (default: all)
   --scope <project|global>                Install scope (default: project)
-  --mode <auto|copy|symlink|junction>     Sync mode (auto uses copy inside npx cache, junction on Win, symlink on Mac/Linux)
+  --mode <auto|copy|symlink|junction>     Sync mode
   --preset <full|minimal|frontend|debug>  Skill bundle preset (default: full)
   --skills <a,b,c>                        Explicit comma-separated skill list
   --project <path>                        Project directory when --scope project
@@ -120,7 +112,7 @@ Options:
   --with-agents / --no-agents             Install Codex .toml & Snow subagent templates (default: --with-agents)
   --yes, -y                               Non-interactive mode using defaults/flags
   --dry-run                               Preview actions without writing
-  --json                                  Machine-readable analyze/design/refresh/verify output
+  --json                                  Machine-readable JSON output
   -v, --version                           Show version
   -h, --help                              Show help
 `);
@@ -223,7 +215,7 @@ function runList() {
   }
 }
 
-function runDoctor(target, scope, projectDir) {
+async function runDoctor(target, scope, projectDir) {
   const skills = listAvailableSkills();
   console.log(`\nEnvironment Doctor | OS: ${process.platform} (${process.arch}) | Node: ${process.version} | Scope: ${scope}\n`);
   for (const t of resolveTargetDirs(target, scope, projectDir)) {
@@ -272,6 +264,19 @@ function runDoctor(target, scope, projectDir) {
     for (const issue of report.issues.slice(0, 8)) console.log("  " + issue);
     const state = join(projectDir, ".agents", "state", "current-task.json");
     if (existsSync(state)) console.log("  Task state found. Run devloop-skills task resume.");
+
+    try {
+      const { collectSystemHealth } = await import("../dist/observability/metrics-and-soak.js");
+      const sysHealth = collectSystemHealth(projectDir);
+      console.log("\n[v1.0 Runtime & SQLite]");
+      console.log(`  SQLite OK: ${sysHealth.sqlite.ok} (${sysHealth.sqlite.sizeBytes} bytes)`);
+      console.log(`  RecoveryKernel: ${sysHealth.recoveryKernel.healthy ? "healthy" : sysHealth.recoveryKernel.issues.join("; ")}`);
+      console.log(`  Daemon: ${sysHealth.daemon.status} | Daily Calls: ${sysHealth.budget.periods.daily?.spentCalls ?? 0}/${sysHealth.budget.caps.dailyMaxCalls ?? "unbounded"}`);
+    } catch (err) {
+      if (err?.code !== "ERR_MODULE_NOT_FOUND") {
+        console.warn(`\n[v1.0 Runtime & SQLite] diagnostic warning: ${err?.message ?? err}`);
+      }
+    }
   }
   console.log("");
 }
@@ -339,15 +344,27 @@ async function promptInteractive(opts) {
 
 function printNextSteps() {
   console.log(`
-Done! Quick-start prompts in Snow App / Antigravity / Codex:
-  - Feature loop : "Use autonomous-development to follow existing patterns, implement and verify."
-  - Debug loop   : "Use diagnosing-bugs + browser-devtools-debugging to find root cause before editing."
-  - UI verify    : "Use ui-verification to measure layout geometry and verify console/network."
+Done! Quick-start commands & prompts in Snow App / Antigravity / Codex:
+  - Status & Health : devloop-skills status  |  devloop-skills health
+  - Autonomous Loop : devloop-skills autonomy once  |  devloop-skills daemon start
+  - Feature loop    : "Use autonomous-development to follow existing patterns, implement and verify."
+  - Debug loop      : "Use diagnosing-bugs + browser-devtools-debugging to find root cause before editing."
+  - UI verify       : "Use ui-verification to measure layout geometry and verify console/network."
 `);
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  const v1Commands = new Set([
+    "status", "health", "start", "stop", "restart", "pause", "resume",
+    "daemon", "events", "queue", "knowledge", "research", "self",
+    "generations", "versions", "budget", "perf", "soak", "config",
+  ]);
+  if (args[0] && v1Commands.has(args[0].toLowerCase())) {
+    const handled = await (await import("../dist/cli/v1-commands.js")).runV1Command(args[0].toLowerCase(), args.slice(1));
+    if (handled) return;
+  }
+
   const core = {
     "snow-app": ["host-config", "runSnowApp"], mcp: ["mcp", "runMcp"], dashboard: ["dashboard", "runDashboard"],
     parallel: ["parallel", "runParallel"], audit: ["health", "runHealth"],
@@ -390,7 +407,7 @@ async function main() {
   }
   const opts = parseCliArgs(args);
   const knowledge = ["analyze", "design", "refresh", "verify"].includes(opts.command);
-  if (opts.json && !knowledge) throw new Error("Use --json with analyze, design, refresh, verify or task.");
+  if (opts.json && !knowledge) throw new Error("Use --json with analyze, design, refresh, verify, task or v1 status commands.");
   if (opts.scope !== "project" && (knowledge || opts.command === "init")) {
     throw new Error("Project commands require --scope project");
   }
@@ -421,7 +438,7 @@ async function main() {
     return;
   }
   if (opts.command === "doctor") {
-    runDoctor(opts.target, opts.scope, opts.projectDir);
+    await runDoctor(opts.target, opts.scope, opts.projectDir);
     return;
   }
   if (opts.command === "validate") {
@@ -481,6 +498,15 @@ async function main() {
       }
       console.log(`  ${host.id}: ${host.roles.length} roles, ${host.hooks.length} hooks configured`);
       for (const issue of host.issues) console.warn("  " + issue);
+    }
+    if (opts.scope === "project") {
+      try {
+        const { initializeProjectRuntime } = await import("../dist/cli/v1-commands.js");
+        const runtimeInit = initializeProjectRuntime(opts.projectDir);
+        console.log(`  v1.0.0 runtime: SQLite schema v${runtimeInit.schemaVersion} ready (${runtimeInit.dbPath})`);
+      } catch (err) {
+        if (err?.code !== "ERR_MODULE_NOT_FOUND") throw err;
+      }
     }
     printNextSteps();
   }

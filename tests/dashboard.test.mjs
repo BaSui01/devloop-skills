@@ -66,6 +66,18 @@ test("dashboard supports graph navigation, filtering and narrow screens without 
   await page.getByRole("searchbox").fill("contract");
   await page.locator("#items button").click();
   assert.equal(await page.locator(".focus b").textContent(), "contract.ts");
+  await page.locator("[data-graph-back]").click();
+  assert.equal(await page.locator(".focus b").textContent(), "client.ts");
+  await page.locator("#theme-toggle").click();
+  assert.ok(["light", "dark"].includes(await page.evaluate(() => document.documentElement.dataset.theme ?? "")));
+  await page.locator("#lang-toggle").click();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "en");
+  await page.locator("#lang-toggle").click();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "zh-CN");
+  await page.locator("#auto-refresh").click();
+  assert.equal(await page.locator("#auto-refresh").getAttribute("aria-pressed"), "true");
+  await page.locator("#auto-refresh").click();
+  assert.equal(await page.locator("#auto-refresh").getAttribute("aria-pressed"), "false");
   await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/project")),
     page.getByRole("button", {name: "刷新数据"}).click()]);
   assert.equal(await page.getByRole("searchbox").inputValue(), "contract");

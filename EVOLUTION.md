@@ -1,6 +1,22 @@
-# DevLoop 0.6.0 进化与验收
+# DevLoop v1.0.0 自主递归进化与验收指南
 
-## 本地调度
+> 完整的 25 项专题安装、迁移、守护、元进化、自我开发、预算、权限、CLI/MCP 与验收指南请查阅 [docs/v1.0.0-manual.md](docs/v1.0.0-manual.md)。
+
+## v1.0.0 统一运行时与三大闭环
+
+在 Node 22.13+ 上使用内置 `node:sqlite` 持久化全量历史任务、事件、反馈、诊断、记忆、技能版本、实验、Canary、代际谱系、预算与审计（不再截断 50 条任务历史，并在首次启动时事务性自动备份并迁移 v0.5.0/v0.6.0 旧数据）。
+
+```sh
+devloop-skills init
+devloop-skills status
+devloop-skills autonomy once
+devloop-skills autonomy once --apply --skill code-review
+devloop-skills generations run --generations 3
+devloop-skills self inspect
+devloop-skills dashboard --port 4317
+```
+
+## 本地调度（含兼容 v0.6.0 模式）
 
 在 Node 22.13+ 或 24 上使用内置 SQLite。其他命令保留原运行环境。默认每 60 秒轮询一次，用 Ctrl+C 停止，重新运行继续。调度器在前台运行，系统重启后的拉起交给进程管理器。
 

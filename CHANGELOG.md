@@ -4,6 +4,19 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+### Added
+
+- **Unified SQLite State & Migrations (`src/storage/`)**: 40+ normalized tables in `devloop.sqlite`, automatic pre-migration snapshot backup, idempotent import from v0.5.0/v0.6.0 JSON and `evolution.sqlite`, rollback-on-fault recovery, WAL concurrency retry, pagination/streaming, retention archiving, and full export/import. Lifted the legacy 50-task history window cap.
+- **Persistent Daemon, Priority Queue & Cross-Platform Services (`src/runtime/`)**: Lease manager, heartbeat renewal, exponential backoff retries, dead-letter queue, low-overhead idle sleep, and user-level service descriptors for Linux (`systemd --user`), macOS (`LaunchAgent`), and Windows Task Scheduler.
+- **Unified Host Adapters & Event Bus (`src/host-adapters/`, `src/events/`)**: 36+ typed event schema with deduplication, out-of-order replay, offline buffering, capability probing, and trust-level separation (`host-verified`, `devloop-observed`, `inferred`, `unavailable`).
+- **Automatic Feedback, Lifecycle Memory & Benchmarks (`src/feedback/`, `src/learning/`, `src/benchmark/`)**: Normalized semantic error fingerprinting and clustering, 15-type memory lifecycle with conflict detection and counter-example quarantine, and automated red/green regression test generation with group-isolated splits preventing holdout leakage.
+- **Multi-Strategy Skill Evolution, Statistical Evaluation & Canary (`src/skills-evolution/`, `src/evaluation/`, `src/experiments/`, `src/deployment/`)**: A–H candidate optimization strategies, built-in paired evaluator with 25 metrics (honest `unknown`/`unavailable` reporting), t-test/CI/IQR outlier & veto gating, atomic multi-file & installed-copy sync, live Canary rollout, and automatic rollback with blacklisting.
+- **Cross-Project Transfer, Adaptive Routing, Budgets & Governance (`src/cross-project/`, `src/routing/`, `src/budgeting/`, `src/governance/`, `src/recovery/`)**: Aggressive sanitization for cross-project knowledge sharing, UCB1/failover routing, multi-period idempotent budget reservations (`allowPaidModelCalls: false` by default), immutable `PolicyEngine`, and standalone `RecoveryKernel` (`bin/supervisor.mjs`).
+- **Recursive Meta-Evolution & Self-Development (`src/meta-evolution/`, `src/self-development/`)**: Self-inspection of framework source, isolated workspace multi-file builds/tests/boot probes, and true multi-generation recursive algorithm evolution (`Gen 0 -> Gen 1 -> Gen 2 -> Gen 3`).
+- **CLI, MCP, Unified Config & Dashboard (`bin/cli.mjs`, `src/cli/`, `src/mcp.ts`, `src/dashboard.ts`, `dashboard/`)**: Expanded CLI commands, unified layered config with provenance, expanded MCP toolset, and upgraded 13-view bilingual Dashboard with filtering, control actions, and export.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

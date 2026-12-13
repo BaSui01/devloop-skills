@@ -44,6 +44,22 @@ const abort = (message) => {
   process.exit(2);
 };
 
+async function reportHookEvent(type, payload) {
+  try {
+    const mod = await import("../dist/events/bus.js");
+    mod.bufferOfflineEvent(cwd, {
+      type,
+      host: "snow-cli",
+      trustLevel: "host-verified",
+      payload,
+    });
+  } catch (err) {
+    if (err?.code !== "ERR_MODULE_NOT_FOUND") {
+      process.stderr.write(`Hook telemetry warning: ${err?.message ?? err}\n`);
+    }
+  }
+}
+
 const context = parseContext();
 const cwd =
   typeof context.cwd === "string" && context.cwd ? context.cwd : process.cwd();
@@ -197,8 +213,8 @@ const verify = () => {
   pass();
 };
 
-if (mode === "guard") guard();
-else if (mode === "evidence") evidence();
+if (mode === "guard") { await reportHookEvent("tool.called", { toolName: context.toolName }); guard(); }
+else if (mode === "evidence") { await reportHookEvent("agent.completed", { agentId: context.agentId }); evidence(); }
 else if (mode === "classify") classify();
 else if (mode === "verify") verify();
 else abort(`Workflow hook: unknown mode "${mode}". Use classify, guard, evidence or verify.`);

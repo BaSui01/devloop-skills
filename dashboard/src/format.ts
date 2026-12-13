@@ -1,46 +1,9 @@
 import type { NavPageId } from "./types.js";
+import { NAV_TITLES, PHASE_TITLES, getLocale, t } from "./i18n.js";
 
-export const NAV_ITEMS: Record<NavPageId, string> = {
-  home: "项目总览",
-  graph: "依赖图谱",
-  tasks: "任务与预算",
-  agents: "角色协作",
-  changes: "文件变更",
-  checks: "验收记录",
-  memory: "项目记忆",
-  design: "设计系统",
-  health: "工程质量",
-  evolution: "版本对比",
-};
-
-const PHASE_LABELS: Record<string, string> = {
-  "awaiting-approval": "待确认",
-  working: "进行中",
-  completed: "已完成",
-  verified: "已验收",
-  diagnose: "待诊断",
-  cancelled: "已取消",
-  PASSED: "通过",
-  FAILED: "失败",
-  STALE: "已过期",
-  NOT_VERIFIED: "未验证",
-  BLOCKED: "受阻",
-};
-
-export const percentFmt = new Intl.NumberFormat("zh-CN", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
-
-export const decimalFmt = new Intl.NumberFormat("zh-CN", {
-  maximumFractionDigits: 2,
-});
-
-export const usdFmt = new Intl.NumberFormat("zh-CN", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 8,
-});
+export function navTitle(id: NavPageId): string {
+  return NAV_TITLES[getLocale()][id];
+}
 
 export function qs<T extends Element = HTMLElement>(selector: string): T | null {
   return document.querySelector<T>(selector);
@@ -56,17 +19,38 @@ export function esc(value: unknown): string {
 }
 
 export function count(n: number | null | undefined): string {
-  return n === null || n === undefined ? "—" : n.toLocaleString("zh-CN");
+  return n === null || n === undefined ? "—" : n.toLocaleString(getLocale());
 }
 
 export function time(at: string | null | undefined): string {
   if (!at || Number.isNaN(Date.parse(at))) return "";
-  return new Date(at).toLocaleString("zh-CN", {
+  return new Date(at).toLocaleString(getLocale(), {
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+export function formatPercent(value: number): string {
+  return new Intl.NumberFormat(getLocale(), {
+    style: "percent",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+export function formatDecimal(value: number): string {
+  return new Intl.NumberFormat(getLocale(), {
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function formatUsd(value: number): string {
+  return new Intl.NumberFormat(getLocale(), {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 8,
+  }).format(value);
 }
 
 export function fileName(path: string): string {
@@ -88,11 +72,15 @@ export function statusTag(key: string): string {
         : key === "FAILED" || key === "BLOCKED"
           ? "red"
           : "amber";
-  return labelTag(PHASE_LABELS[key] ?? key, color);
+  const label = PHASE_TITLES[getLocale()][key] ?? key;
+  return labelTag(label, color);
 }
 
 export function emptyState(title: string, command = ""): string {
-  const cmdHtml = command ? `<code>${esc(command)}</code>` : "";
+  const copyLabel = t("复制", "Copy");
+  const cmdHtml = command
+    ? `<div class="cmd-box"><code>${esc(command)}</code><button type="button" class="copy-cmd" data-copy="${esc(command)}" aria-label="${esc(copyLabel)}">${esc(copyLabel)}</button></div>`
+    : "";
   return `<div class="empty"><p>${esc(title)}</p>${cmdHtml}</div>`;
 }
 
@@ -106,7 +94,7 @@ export function boxSection(
   href?: NavPageId,
   cls = "",
 ): string {
-  const more = href ? linkTo(href, "查看全部") : "";
+  const more = href ? linkTo(href, t("查看全部", "View all")) : "";
   return `<section class="box ${cls}"><header><h2>${esc(name)}</h2>${more}</header>${content}</section>`;
 }
 
@@ -123,7 +111,11 @@ export function chipList(items: string[]): string {
   return `<div class="chips">${items.map((item) => labelTag(item)).join("")}</div>`;
 }
 
-export type MetricEntry = [title: string, value: number | null | undefined, target: NavPageId];
+export type MetricEntry = [
+  title: string,
+  value: number | null | undefined,
+  target: NavPageId,
+];
 
 export function metricsGrid(items: MetricEntry[]): string {
   return `<div class="metrics">${items

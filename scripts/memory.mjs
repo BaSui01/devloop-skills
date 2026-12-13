@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { projectPath, readData, revision, saveData } from "./project-files.mjs";
 import { evidenceFile } from "./tasks-state.mjs";
 import { contradicts, normalize, relevantMemory, scopePath, sensitive } from "../dist/knowledge/rank.js";
+import { syncMemoryLedgerToSqlite } from "../dist/storage/sync-bridge.js";
 
 const location = ".agents/knowledge/memory.json";
 const noteRoot = ".agents/notes/implemented";
@@ -83,6 +84,7 @@ export function addMemory(root, text, values = {}) {
     module: module === "." ? undefined : module, ...revision(root), at: new Date().toISOString() };
   ledger.entries.push(entry);
   saveData(root, location, ledger);
+  syncMemoryLedgerToSqlite(root, ledger.entries);
   return entry;
 }
 
@@ -110,6 +112,7 @@ export function runMemory(args) {
       delete item.archivedAt;
     }
     saveData(root,location,ledger);
+    syncMemoryLedgerToSqlite(root, ledger.entries);
     entries=[item];
   } else entries = recall(root, text ?? "", values);
   if (values.json) return console.log(JSON.stringify(entries, null, 2));

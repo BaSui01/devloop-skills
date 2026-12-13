@@ -1,5 +1,7 @@
 # Business policies and technical debt
 
+> For v1.0.0 independent `PolicyEngine`, `RecoveryKernel`, multi-period budgets, and audit logs see [docs/v1.0.0-manual.en.md](docs/v1.0.0-manual.en.md).
+
 Run `devloop-skills governance graph --json` to inspect scanned symbols, route shapes, states and permissions. A `mentions` edge points from a source file to a clue at a line number. Check the source before turning a clue into policy. The graph labels declared transitions and invariants with their own origin.
 
 ## Replay business events

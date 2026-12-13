@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs";
 import { guidance } from "../../scripts/insights.mjs";
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { memoryBrief } from "../../scripts/memory.mjs";
+import { KnowledgeLifecycleManager } from "../learning/knowledge-lifecycle.js";
+import { openStorage, resolveProjectDbPath } from "../storage/store.js";
 import { contracts, domain, inventory, resolvedGraph, trace } from "./business.js";
 import { learn } from "./learning.js";
 import { rank, scopePath, terms, under } from "./rank.js";
@@ -80,7 +83,24 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
     if (result.files.length === 3) break;
   }
   const included = new Set(result.files.map((f) => f.path));
-  for (const item of memoryBrief(root, goal, scope)) take(result.memory, item);
+  const seenMemoryIds = new Set<string>();
+  for (const item of memoryBrief(root, goal, scope)) {
+    seenMemoryIds.add(item.id);
+    take(result.memory, item);
+  }
+  if (existsSync(resolveProjectDbPath(root))) {
+    const memStorage = openStorage(root, { importLegacy: false });
+    try {
+      const sqlMems = new KnowledgeLifecycleManager().retrieveForContext(memStorage, goal, scope, maxTokens);
+      for (const sm of sqlMems) {
+        if (seenMemoryIds.has(sm.id)) continue;
+        seenMemoryIds.add(sm.id);
+        take(result.memory, { id: sm.id, score: sm.score, text: sm.content, stale: false });
+      }
+    } finally {
+      memStorage.close();
+    }
+  }
   for (const [path] of sorted) {
     if (testPaths.has(path) && !result.tests.includes(path) && result.tests.length < 8) take(result.tests, path);
     if (result.peers.length < 6 && !testPaths.has(path) && !files[path].facts.legacy && files[path].facts.pages) take(result.peers, path);

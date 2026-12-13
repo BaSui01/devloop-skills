@@ -5,38 +5,82 @@ import { parseArgs } from "node:util";
 import { projectPath, git, revision, readData } from "../scripts/project-files.mjs";
 import { evolutionReport } from "../scripts/insights.mjs";
 import { recall } from "../scripts/memory.mjs";
+import { BudgetManager } from "./budgeting/manager.js";
+import { PromotionManager } from "./deployment/manager.js";
+import { HostAdapterRegistry } from "./host-adapters/registry.js";
+import { MetaEvolutionEngine } from "./meta-evolution/engine.js";
+import { PolicyEngine } from "./governance/policy-engine.js";
+import { RecoveryKernel } from "./recovery/kernel.js";
+import { DaemonServiceManager } from "./runtime/service-manager.js";
+import { openStorage, resolveProjectDbPath } from "./storage/store.js";
+import type {
+  DashboardData,
+  EvolutionGroup,
+  EvolutionMetricKey,
+  EvolutionReport,
+  TaskCheckpoint,
+} from "./dashboard-contract.js";
 
 type Row = Record<string, unknown>;
-const row = (item: unknown): Row => item && typeof item === "object" && !Array.isArray(item) ? item as Row : {};
-const list = (input: unknown): unknown[] => Array.isArray(input) ? input : [];
+const row = (item: unknown): Row => (item && typeof item === "object" && !Array.isArray(item) ? (item as Row) : {});
+const list = (input: unknown): unknown[] => (Array.isArray(input) ? input : []);
 const rows = (input: unknown, limit = 500) => list(input).slice(0, limit).map(row);
-const number = (item: unknown) => typeof item === "number" && Number.isFinite(item) ? item : null;
-// Expose only display fields. In particular, never return raw commands, check output or environment.
-const clean = (value: unknown) => typeof value === "string" ? value.slice(0, 600)
-  .replace(/[\x00-\x1f]/g, " ")
-  .replace(/(?:Bearer\s+|(?:token|password|secret|api[-_]?key|authorization)\s*[:=]\s*)[^\s,"]+/gi, "[已隐藏]")
-  .replace(/\b(?:gh[pousr]_|npm_|sk-)[\w-]{12,}/g, "[已隐藏]") : "";
+const number = (item: unknown) => (typeof item === "number" && Number.isFinite(item) ? item : null);
+
+// Expose only display fields. Never return raw commands, check output or environment.
+const clean = (value: unknown) =>
+  typeof value === "string"
+    ? value
+        .slice(0, 600)
+        .replace(/[\x00-\x1f]/g, " ")
+        .replace(/(?:Bearer\s+|(?:token|password|secret|api[-_]?key|authorization)\s*[:=]\s*)[^\s,"]+/gi, "[已隐藏]")
+        .replace(/\b(?:gh[pousr]_|npm_|sk-)[\w-]{12,}/g, "[已隐藏]")
+    : "";
 const strings = (input: unknown) => list(input).slice(0, 100).map(clean).filter(Boolean);
 const sensitive = /(?:^|[._/-])(?:env|secrets?|credentials?|keys?|tokens?|passwords?|id_rsa|private)(?:$|[._/-])|\.(pem|pfx|key)$/i;
 const shown = (name: string) => !!name && !sensitive.test(name) && !name.startsWith("/") && !/^(?:\.agents|\.snow|\.codex)\//.test(name);
 
-function checkpoint(value: unknown) {
+function checkpoint(value: unknown): TaskCheckpoint | null {
   const task = row(value);
   if (!task.goal) return null;
   const usage = row(task.usage ?? task.execution);
   return {
-    goal: clean(task.goal), phase: clean(task.phase), mode: clean(task.mode), scope: strings(task.scope),
-    attempts: number(task.attempts), budget: number(task.budget),
-    evidence: strings(task.evidence), criteria: strings(task.criteria),
-    acceptance: rows(task.acceptance).map(a => ({ criterion: clean(a.criterion), status: clean(a.status), evidence: clean(a.observation ?? a.evidence) })),
-    checks: rows(task.checks).map(c => ({ gate: clean(c.gate), at: clean(c.at), ok: c.ok === true, exitCode: number(c.exitCode) })),
-    artifacts: rows(task.artifacts).map(a => ({ name: clean(a.id), path: clean(a.path) })),
+    id: typeof task.id === "string" ? clean(task.id) : undefined,
+    goal: clean(task.goal),
+    phase: clean(task.phase),
+    mode: clean(task.mode),
+    scope: strings(task.scope),
+    attempts: number(task.attempts),
+    budget: number(task.budget),
+    evidence: strings(task.evidence),
+    criteria: strings(task.criteria),
+    acceptance: rows(task.acceptance).map((a) => ({
+      criterion: clean(a.criterion),
+      status: clean(a.status),
+      evidence: clean(a.observation ?? a.evidence),
+    })),
+    checks: rows(task.checks).map((c) => ({
+      gate: clean(c.gate),
+      at: clean(c.at),
+      ok: c.ok === true,
+      exitCode: number(c.exitCode),
+    })),
+    artifacts: rows(task.artifacts).map((a) => ({ name: clean(a.id), path: clean(a.path) })),
     usage: {
-      calls: number(usage.calls), maxCalls: number(usage.maxCalls), startedAt: clean(usage.startedAt), deadline: clean(usage.deadline),
-      estimatedCostUsd: number(usage.estimatedCostUsd ?? usage.estimatedUsd), maxCostUsd: number(usage.maxCostUsd ?? usage.maxUsd),
-      lastBlock: clean(usage.lastBlock ?? usage.reason), repeatBlocks: number(usage.repeatBlocks),
-      events: rows(usage.events).map(e => ({
-        role: clean(e.role), host: clean(e.host), at: clean(e.at), durationMs: number(e.durationMs), status: clean(e.status ?? e.result),
+      calls: number(usage.calls),
+      maxCalls: number(usage.maxCalls),
+      startedAt: clean(usage.startedAt),
+      deadline: clean(usage.deadline),
+      estimatedCostUsd: number(usage.estimatedCostUsd ?? usage.estimatedUsd),
+      maxCostUsd: number(usage.maxCostUsd ?? usage.maxUsd),
+      lastBlock: clean(usage.lastBlock ?? usage.reason),
+      repeatBlocks: number(usage.repeatBlocks),
+      events: rows(usage.events).map((e) => ({
+        role: clean(e.role),
+        host: clean(e.host),
+        at: clean(e.at),
+        durationMs: number(e.durationMs),
+        status: clean(e.status ?? e.result),
       })),
     },
   };
@@ -51,29 +95,41 @@ function graphView(root: string, source: Row, problems: string[]) {
       if (!stat.isFile() || stat.size > 96 * 1024 * 1024) throw new Error();
       graph = row(JSON.parse(readFileSync(path, "utf8")));
     }
-  } catch { problems.push("图谱不可用，请运行 devloop-skills graph"); }
-  const nodes = list(graph.nodes).map(node => clean(row(node).path)).filter(shown);
+  } catch {
+    problems.push("图谱不可用，请运行 devloop-skills graph");
+  }
+  const nodes = list(graph.nodes).map((node) => clean(row(node).path)).filter(shown);
   const indexed = Object.keys(row(source.files)).filter(shown);
   const files = nodes.length ? nodes : indexed;
   const ids = new Map(files.map((name, id) => [name, id]));
   const related = new Map<string, [number, number, number, string, number | null]>();
   for (const edge of list(graph.edges)) {
     const item = row(edge);
-    const a = ids.get(clean(item.from)), b = ids.get(clean(item.to));
+    const a = ids.get(clean(item.from));
+    const b = ids.get(clean(item.to));
     if (a === undefined || b === undefined || a === b) continue;
     const key = a + "-" + b;
     const pair = related.get(key);
     if (pair) pair[2]++;
     else if (related.size < 30000) related.set(key, [a, b, 1, clean(item.kind), number(item.line)]);
-    else { problems.push("图中只显示前 30,000 组依赖"); break; }
+    else {
+      problems.push("图中只显示前 30,000 组依赖");
+      break;
+    }
   }
   if (graph.fingerprint && source.fingerprint && graph.fingerprint !== source.fingerprint) {
     problems.push("图谱与项目索引版本不同，请执行 devloop-skills watch --once");
   }
-  const tokens = new Set<string>(), components = new Set<string>(), stack = new Set<string>();
+  const tokens = new Set<string>();
+  const components = new Set<string>();
+  const stack = new Set<string>();
   for (const entry of Object.values(row(source.files))) {
     const facts = row(row(entry).facts);
-    for (const [key, set] of [["tokens", tokens], ["components", components], ["stack", stack]] as const) {
+    for (const [key, set] of [
+      ["tokens", tokens],
+      ["components", components],
+      ["stack", stack],
+    ] as const) {
       for (const record of list(facts[key])) {
         const name = clean(list(record)[0]);
         if (name && set.size < 500) set.add(name);
@@ -81,8 +137,14 @@ function graphView(root: string, source: Row, problems: string[]) {
     }
   }
   return {
-    files, links: [...related.values()], edges: list(graph.edges).length, symbols: list(graph.symbols).length,
-    available: Array.isArray(graph.nodes), tokens: [...tokens], components: [...components], stack: [...stack],
+    files,
+    links: [...related.values()],
+    edges: list(graph.edges).length,
+    symbols: list(graph.symbols).length,
+    available: Array.isArray(graph.nodes),
+    tokens: [...tokens],
+    components: [...components],
+    stack: [...stack],
     warnings: strings(graph.warnings),
   };
 }
@@ -96,7 +158,10 @@ function changes(root: string) {
     const parts = /^(\d+)\t(\d+)\t(.+)$/s.exec(item);
     if (parts) counts.set(parts[3], { plus: Number(parts[1]), minus: Number(parts[2]) });
   }
-  return current.split("\0").filter((line: string) => shown(line.slice(3))).slice(0, 1000)
+  return current
+    .split("\0")
+    .filter((line: string) => shown(line.slice(3)))
+    .slice(0, 1000)
     .map((line: string) => ({ path: clean(line.slice(3)), status: line.slice(0, 2), ...counts.get(line.slice(3)) }));
 }
 
@@ -105,7 +170,8 @@ function visualBaselines(root: string, problems: string[]) {
   if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) return [];
   const results = [];
   const names = readdirSync(path, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^[a-zA-Z0-9][\w-]{0,63}$/.test(d.name)).slice(0, 50);
+    .filter((d) => d.isDirectory() && /^[a-zA-Z0-9][\w-]{0,63}$/.test(d.name))
+    .slice(0, 50);
   for (const { name } of names) {
     try {
       const report = row(readData(root, ".agents/state/visual/" + name + "/baseline.json", {}));
@@ -115,91 +181,540 @@ function visualBaselines(root: string, problems: string[]) {
         return { width: number(width), height: number(height), theme: clean(frame.theme) };
       });
       results.push({ name, frames, browser: clean(report.browser) });
-    } catch { problems.push("无法读取视觉基线 " + name); }
+    } catch {
+      problems.push("无法读取视觉基线 " + name);
+    }
   }
   return results;
 }
 
-function evolutionView(root: string, problems: string[]) {
-  const fields = ["successRate", "firstPassRate", "coverage", "recoveryRate", "correctionRate",
-    "repeatFailureRate", "tokensPerSuccess", "secondsPerSuccess", "regressionRate", "falseCompletionRate",
-    "unnecessaryQuestions", "contextPrecision", "contextRecall", "memoryEffectiveness", "estimatedUsdPerSuccess", "callsPerSuccess"];
-  function summary(item: Row) {
+function evolutionView(root: string, problems: string[]): EvolutionReport | null {
+  const fields: EvolutionMetricKey[] = [
+    "successRate",
+    "firstPassRate",
+    "coverage",
+    "recoveryRate",
+    "correctionRate",
+    "repeatFailureRate",
+    "tokensPerSuccess",
+    "secondsPerSuccess",
+    "regressionRate",
+    "falseCompletionRate",
+    "unnecessaryQuestions",
+    "contextPrecision",
+    "contextRecall",
+    "memoryEffectiveness",
+    "estimatedUsdPerSuccess",
+    "callsPerSuccess",
+  ];
+  function summary(item: Row): EvolutionGroup {
     const metrics = row(item.metrics);
     return {
       tasks: number(item.tasks),
-      metrics: Object.fromEntries(fields.map(key => [key, number(metrics[key])])),
+      metrics: Object.fromEntries(fields.map((key) => [key, number(metrics[key])])) as Record<EvolutionMetricKey, number | null>,
     };
   }
   try {
     const report = row(evolutionReport(root));
-    const group = (key: string) => rows(report[key]).map(v => ({
-      ...summary(v), name: clean(key === "versions" ? v.version : v.name),
-    }));
-    return { ...summary(report), versions: group("versions"), hosts: group("hosts"),
-      models: group("models"), skills: group("skills"), strategies: group("strategies") };
+    const group = (key: string): EvolutionGroup[] =>
+      rows(report[key]).map((v) => ({
+        ...summary(v),
+        name: clean(key === "versions" ? v.version : v.name),
+      }));
+    return {
+      ...summary(report),
+      versions: group("versions"),
+      hosts: group("hosts"),
+      models: group("models"),
+      skills: group("skills"),
+      strategies: group("strategies"),
+    };
   } catch {
     problems.push("无法读取任务统计");
     return null;
   }
 }
 
-export function dashboardData(root: string) {
+export function dashboardData(
+  root: string,
+  filters: { since?: string; host?: string; skill?: string; controlEnabled?: boolean } = {}
+): DashboardData {
   const problems: string[] = [];
   function data(name: string): Row {
-    try { return row(readData(root, ".agents/state/" + name + ".json", {})); }
-    catch { problems.push("无法读取 " + name + ".json"); return {}; }
+    try {
+      return row(readData(root, ".agents/state/" + name + ".json", {}));
+    } catch {
+      problems.push("无法读取 " + name + ".json");
+      return {};
+    }
   }
-  const index = data("context-index"), graph = graphView(root, index, problems);
-  const tasks = data("current-task"), team = data("team"), health = data("health");
-  const current = checkpoint(tasks.current), parallel = data("parallel");
+  const index = data("context-index");
+  const graph = graphView(root, index, problems);
+  const tasks = data("current-task");
+  const team = data("team");
+  const health = data("health");
+  const current = checkpoint(tasks.current);
+  const parallel = data("parallel");
   const baselines = [];
-  try { baselines.push(...visualBaselines(root, problems)); } catch { problems.push("无法读取视觉报告"); }
+  try {
+    baselines.push(...visualBaselines(root, problems));
+  } catch {
+    problems.push("无法读取视觉报告");
+  }
   let records: Row[] = [];
-  try { records = rows(recall(root)); } catch { problems.push("项目记忆暂不可用"); }
+  try {
+    records = rows(recall(root));
+  } catch {
+    problems.push("项目记忆暂不可用");
+  }
   const ref = revision(root);
-  return {
-    project: basename(root), branch: clean(ref.branch), head: clean(ref.head).slice(0, 8),
-    graph, current, baselines, history: list(tasks.history).map(checkpoint).filter(Boolean).reverse(),
-    queue: list(tasks.queue).map(checkpoint).filter(Boolean),
-    agents: rows(team.session).map(m => ({
-      role: clean(m.role), host: clean(m.host), stage: clean(m.stage), readOnly: m.readOnly === true,
-      evidence: strings(m.evidence), attempt: number(m.attempt),
+
+  const base: DashboardData = {
+    project: basename(root),
+    branch: clean(ref.branch),
+    head: clean(ref.head).slice(0, 8),
+    graph,
+    current,
+    baselines,
+    history: list(tasks.history)
+      .map(checkpoint)
+      .filter((item): item is TaskCheckpoint => item !== null)
+      .reverse(),
+    queue: list(tasks.queue)
+      .map(checkpoint)
+      .filter((item): item is TaskCheckpoint => item !== null),
+    agents: rows(team.session).map((m) => ({
+      role: clean(m.role),
+      host: clean(m.host),
+      stage: clean(m.stage),
+      readOnly: m.readOnly === true,
+      evidence: strings(m.evidence),
+      attempt: number(m.attempt),
     })),
     previousTeam: !!team.id && team.id !== row(tasks.current).id,
     parallel: {
-      status: clean(parallel.phase ?? parallel.status), calls: number(parallel.calls), estimatedUsd: number(parallel.estimatedUsd),
-      workers: rows(parallel.workers).map(worker => ({
-        id: clean(worker.id), goal: clean(worker.goal), scope: strings(worker.scope), host: clean(worker.host),
-        dependsOn: strings(worker.dependsOn), status: clean(worker.status), files: strings(worker.changed ?? worker.files),
+      status: clean(parallel.phase ?? parallel.status),
+      calls: number(parallel.calls),
+      estimatedUsd: number(parallel.estimatedUsd),
+      workers: rows(parallel.workers).map((worker) => ({
+        id: clean(worker.id),
+        goal: clean(worker.goal),
+        scope: strings(worker.scope),
+        host: clean(worker.host),
+        dependsOn: strings(worker.dependsOn),
+        status: clean(worker.status),
+        files: strings(worker.changed ?? worker.files),
       })),
     },
-    memory: records.map(m => ({ kind: clean(m.kind), text: clean(m.text), stale: m.stale === true,
-      id: clean(m.id), sources: rows(m.sources).map(s => clean(s.path)).filter(shown) })),
-    health: typeof health.ok === "boolean" ? {
-      errors: number(health.errors), warnings: number(health.warnings),
-      findings: rows(health.findings).map(f => ({ path: clean(f.path), rule: clean(f.rule), line: number(f.line),
-        severity: clean(f.severity), message: clean(f.message) })),
-      history: rows(health.samples ?? health.history).map(h => ({ at: clean(h.at), warnings: number(h.warnings), errors: number(h.errors) })),
-    } : null,
-    evolution: evolutionView(root, problems), changes: changes(root), problems,
+    memory: records.map((m) => ({
+      kind: clean(m.kind),
+      text: clean(m.text),
+      stale: m.stale === true,
+      id: clean(m.id),
+      sources: rows(m.sources).map((s) => clean(s.path)).filter(shown),
+    })),
+    health:
+      typeof health.ok === "boolean"
+        ? {
+            errors: number(health.errors),
+            warnings: number(health.warnings),
+            findings: rows(health.findings).map((f) => ({
+              path: clean(f.path),
+              rule: clean(f.rule),
+              line: number(f.line),
+              severity: clean(f.severity),
+              message: clean(f.message),
+            })),
+            history: rows(health.samples ?? health.history).map((h) => ({
+              at: clean(h.at),
+              warnings: number(h.warnings),
+              errors: number(h.errors),
+            })),
+          }
+        : null,
+    evolution: evolutionView(root, problems),
+    changes: changes(root),
+    problems,
   };
+
+  // Enrich with real v1.0.0 SQLite runtime, autonomy, meta-evolution & telemetry data without silent creation
+  try {
+    const dbExists = Boolean(lstatSync(resolveProjectDbPath(root), { throwIfNoEntry: false })?.isFile());
+    if (dbExists) {
+      const storage = openStorage(root, { importLegacy: false });
+      try {
+        const sqliteCheck = storage.integrityCheck();
+        const sqliteSizeBytes = statSync(storage.dbPath).size;
+        const kernel = new RecoveryKernel();
+        const kernelState = kernel.readState();
+        const kernelCheck = kernel.verifyIntegrity();
+        const daemonState = new DaemonServiceManager({ projectDir: root, skipSystemRegistration: true }).status();
+        const budgetStatus = new BudgetManager(root).getStatus(storage);
+        const hosts = new HostAdapterRegistry().compatibilityReport(root, storage).hosts;
+
+        // Merge SQLite queue & full closed task history when JSON mirror lacks them
+        const sqlTasks = storage.queryPaged("tasks", {
+          whereSql: "project_id = ?",
+          params: [storage.projectId],
+          orderBy: "started_at DESC",
+          limit: 200,
+        }).items;
+        const knownGoals = new Set([
+          ...(base.current ? [base.current.goal] : []),
+          ...base.history.map((h) => h.goal),
+          ...base.queue.map((q) => q.goal),
+        ]);
+        for (const st of sqlTasks) {
+          const qs = String(st.queue_status);
+          const goal = clean(st.goal);
+          if (knownGoals.has(goal)) continue;
+          const cp = checkpoint({
+            id: st.id,
+            goal,
+            phase: st.phase,
+            mode: st.mode,
+            scope: JSON.parse(String(st.scope_json ?? '["."]')),
+            attempts: Number(st.attempts),
+            budget: Number(st.budget),
+            evidence: JSON.parse(String(st.evidence_json ?? "[]")),
+            criteria: JSON.parse(String(st.criteria_json ?? "[]")),
+            checks: JSON.parse(String(st.checks_json ?? "[]")),
+            artifacts: JSON.parse(String(st.artifacts_json ?? "[]")),
+            usage: st.usage_json ? JSON.parse(String(st.usage_json)) : {},
+          });
+          if (!cp) continue;
+          if (["pending", "scheduled", "retrying", "waiting"].includes(qs)) base.queue.push(cp);
+          else if (["completed", "cancelled", "failed", "dead-letter"].includes(qs)) base.history.push(cp);
+        }
+
+        // Merge active SQLite memories
+        const sqlMems = storage.queryPaged("memories", {
+          whereSql: "(project_id = ? OR is_global = 1) AND status IN ('active','stale')",
+          params: [storage.projectId],
+          orderBy: "confidence DESC",
+          limit: 200,
+        }).items;
+        const memIds = new Set(base.memory.map((m) => m.id));
+        for (const sm of sqlMems) {
+          const mid = clean(sm.id);
+          if (memIds.has(mid)) continue;
+          base.memory.push({
+            id: mid,
+            kind: clean(sm.legacy_kind ?? sm.type),
+            type: clean(sm.type),
+            text: clean(sm.content),
+            stale: String(sm.status) === "stale",
+            confidence: Number(sm.confidence),
+            status: clean(sm.status),
+            sources: [],
+          });
+        }
+
+        const dlqCnt = Number(
+          storage.db.prepare("SELECT COUNT(*) AS cnt FROM dead_letter_jobs WHERE project_id = ?").get(storage.projectId)?.cnt ?? 0
+        );
+        const evCnt = Number(
+          storage.db.prepare("SELECT COUNT(*) AS cnt FROM task_events WHERE project_id = ?").get(storage.projectId)?.cnt ?? 0
+        );
+        const modelCallCnt = Number(
+          storage.db.prepare("SELECT COUNT(*) AS cnt FROM model_calls WHERE project_id = ?").get(storage.projectId)?.cnt ?? 0
+        );
+        const totalTokensRow = storage.db
+          .prepare("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) AS tok FROM model_calls WHERE project_id = ?")
+          .get(storage.projectId);
+
+        base.runtime = {
+          daemonStatus: daemonState.status,
+          daemonPid: daemonState.pid,
+          kernelHealthy: kernelCheck.healthy,
+          activeVersionId: kernelState.activeVersionId,
+          stableVersionId: kernelState.stableVersionId,
+          sqliteOk: sqliteCheck.ok,
+          sqliteSizeBytes,
+          deadLetterCount: dlqCnt,
+          eventsTotal: evCnt,
+          controlEnabled: Boolean(filters.controlEnabled),
+        };
+
+        base.hosts = hosts
+          .filter((h) => !filters.host || h.id === filters.host)
+          .map((h) => ({
+            id: h.id,
+            displayName: h.displayName,
+            available: h.available,
+            configured: h.configured,
+            binaryVersion: h.binaryVersion ? clean(h.binaryVersion) : null,
+            healthStatus: h.available && h.configured ? "healthy" : h.available ? "unconfigured" : "unavailable",
+          }));
+
+        base.budget = {
+          allowPaidModelCalls: budgetStatus.allowPaidModelCalls,
+          dailyMaxCalls: budgetStatus.caps.dailyMaxCalls,
+          dailySpentCalls: budgetStatus.periods.daily?.spentCalls ?? 0,
+          dailyReservedCalls: budgetStatus.periods.daily?.reservedCalls ?? 0,
+          dailyMaxUsd: budgetStatus.caps.dailyMaxUsd,
+          dailySpentUsd: budgetStatus.periods.daily?.spentUsd ?? 0,
+          modelCallTotal: modelCallCnt,
+          totalTokens: Number(totalTokensRow?.tok ?? 0),
+          byCertainty: Object.entries(budgetStatus.byCertainty).map(([certainty, v]) => ({ certainty, ...v })),
+        };
+
+        const expClauses = ["project_id = ?"];
+        const expParams: unknown[] = [storage.projectId];
+        if (filters.since) { expClauses.push("created_at >= ?"); expParams.push(filters.since); }
+        if (filters.skill) { expClauses.push("target_id = ?"); expParams.push(filters.skill); }
+
+        base.experiments = storage
+          .queryPaged("experiments", {
+            whereSql: expClauses.join(" AND "),
+            params: expParams,
+            orderBy: "created_at DESC",
+            limit: 40,
+          })
+          .items.map((e) => {
+            const sum = JSON.parse(String(e.summary_json ?? "{}"));
+            return {
+              id: clean(e.id),
+              kind: clean(e.kind),
+              targetId: clean(e.target_id),
+              state: clean(e.state),
+              devDelta: number(sum.devComparison?.delta),
+              holdoutDelta: number(sum.holdoutComparison?.delta),
+              decision: clean(sum.decision ?? e.state),
+              createdAt: clean(e.created_at),
+            };
+          });
+
+        const svClauses = ["s.project_id = ?"];
+        const svParams: unknown[] = [storage.projectId];
+        if (filters.skill) { svClauses.push("sv.skill_id = ?"); svParams.push(filters.skill); }
+        base.skillVersions = storage.db
+          .prepare(`SELECT sv.* FROM skill_versions sv JOIN skills s ON s.id = sv.skill_id WHERE ${svClauses.join(" AND ")} ORDER BY sv.created_at DESC LIMIT 40`)
+          .all(...svParams)
+          .map((sv) => ({
+            id: clean(sv.id),
+            skillId: clean(sv.skill_id),
+            strategy: clean(sv.strategy),
+            state: clean(sv.state),
+            diffSummary: clean(sv.diff_summary),
+            reason: clean(sv.reason),
+            createdAt: clean(sv.created_at),
+          }));
+
+        const canClauses = ["project_id = ?"];
+        const canParams: unknown[] = [storage.projectId];
+        if (filters.skill) { canClauses.push("target_id = ?"); canParams.push(filters.skill); }
+        base.canaries = storage
+          .queryPaged("canary_results", {
+            whereSql: canClauses.join(" AND "),
+            params: canParams,
+            orderBy: "started_at DESC",
+            limit: 30,
+          })
+          .items.map((c) => ({
+            id: clean(c.id),
+            versionId: clean(c.version_id),
+            targetId: clean(c.target_id),
+            objectType: clean(c.object_type),
+            rolloutPercent: Number(c.rollout_percent),
+            treatmentSamples: Number(c.treatment_samples),
+            treatmentSuccesses: Number(c.treatment_successes),
+            controlSamples: Number(c.control_samples),
+            controlSuccesses: Number(c.control_successes),
+            status: clean(c.status),
+            reason: clean(c.reason),
+            startedAt: clean(c.started_at),
+          }));
+
+        base.rollbacks = storage
+          .queryPaged("rollback_records", {
+            whereSql: "project_id = ?",
+            params: [storage.projectId],
+            orderBy: "created_at DESC",
+            limit: 30,
+          })
+          .items.map((rb) => ({
+            id: clean(rb.id),
+            versionId: clean(rb.version_id),
+            restoredVersionId: rb.restored_version_id ? clean(rb.restored_version_id) : null,
+            targetId: clean(rb.target_id),
+            objectType: clean(rb.object_type),
+            reason: clean(rb.reason),
+            verified: Number(rb.verified) === 1,
+            createdAt: clean(rb.created_at),
+          }));
+
+        base.generations = new MetaEvolutionEngine().listGenerations(storage, 40).map((g) => ({
+          id: clean(g.id),
+          generation: g.generation,
+          parentId: g.parentId ? clean(g.parentId) : null,
+          targetModule: clean(g.targetModule),
+          mutationType: clean(g.mutationType),
+          diffSummary: clean(g.diffSummary),
+          trainScore: g.trainScore,
+          holdoutScore: g.holdoutScore,
+          gainDelta: g.gainDelta,
+          decision: clean(g.decision),
+          selectionReason: clean(g.selectionReason),
+          createdAt: clean(g.createdAt),
+        }));
+
+        base.goals = storage
+          .queryPaged("evolution_goals", {
+            whereSql: "project_id = ?",
+            params: [storage.projectId],
+            orderBy: "priority DESC, created_at DESC",
+            limit: 30,
+          })
+          .items.map((g) => ({
+            id: clean(g.id),
+            targetType: clean(g.target_type),
+            targetId: clean(g.target_id),
+            reason: clean(g.reason),
+            priority: Number(g.priority),
+            status: clean(g.status),
+            createdAt: clean(g.created_at),
+          }));
+
+        base.lessons = storage
+          .queryPaged("lessons", {
+            whereSql: "project_id = ?",
+            params: [storage.projectId],
+            orderBy: "created_at DESC",
+            limit: 40,
+          })
+          .items.map((l) => ({
+            id: clean(l.id),
+            kind: clean(l.kind),
+            text: clean(l.text),
+            state: clean(l.state),
+            confidence: Number(l.confidence ?? 0.5),
+            createdAt: clean(l.created_at),
+          }));
+
+        base.regressions = storage
+          .queryPaged("benchmark_cases", {
+            whereSql: "project_id = ? OR project_id IS NULL",
+            params: [storage.projectId],
+            orderBy: "created_at DESC",
+            limit: 40,
+          })
+          .items.map((bc) => ({
+            id: clean(bc.id),
+            title: clean(bc.title),
+            split: clean(bc.split),
+            category: clean(bc.category),
+            verifiedBrokenFails: Number(bc.verified_broken_fails) === 1,
+            verifiedFixedPasses: Number(bc.verified_fixed_passes) === 1,
+            createdAt: clean(bc.created_at),
+          }));
+
+        base.policies = storage
+          .queryPaged("evolution_policies", {
+            whereSql: "project_id = ?",
+            params: [storage.projectId],
+            orderBy: "created_at DESC",
+            limit: 30,
+          })
+          .items.map((p) => ({
+            id: clean(p.id),
+            accepted: Number(p.accepted) === 1,
+            trainGain: number(p.train_gain),
+            holdoutGain: number(p.holdout_gain),
+            seenSamples: Number(p.seen_samples),
+            createdAt: clean(p.created_at),
+          }));
+
+        base.audits = storage
+          .queryPaged("audit_records", {
+            whereSql: "project_id = ? OR project_id IS NULL",
+            params: [storage.projectId],
+            orderBy: "created_at DESC",
+            limit: 50,
+          })
+          .items.map((a) => ({
+            id: clean(a.id),
+            actor: clean(a.actor),
+            action: clean(a.action),
+            target: clean(a.target),
+            allowed: Number(a.allowed) === 1,
+            reason: clean(a.reason),
+            createdAt: clean(a.created_at),
+          }));
+
+        base.recoveries = kernelState.recoveryHistory.slice(-20).reverse().map((r) => ({
+          at: clean(r.at),
+          failedVersionId: r.failedVersionId ? clean(r.failedVersionId) : null,
+          restoredVersionId: r.restoredVersionId ? clean(r.restoredVersionId) : null,
+          reason: clean(r.reason),
+          verified: r.verified,
+        }));
+      } finally {
+        storage.close();
+      }
+    } else {
+      // Uninitialized project: still expose real host & kernel probes without touching SQLite on disk
+      const hosts = new HostAdapterRegistry().compatibilityReport(root).hosts;
+      const kernel = new RecoveryKernel();
+      const kernelState = kernel.readState();
+      const kernelCheck = kernel.verifyIntegrity();
+      const daemonState = new DaemonServiceManager({ projectDir: root, skipSystemRegistration: true }).status();
+      base.runtime = {
+        daemonStatus: daemonState.status,
+        daemonPid: daemonState.pid,
+        kernelHealthy: kernelCheck.healthy,
+        activeVersionId: kernelState.activeVersionId,
+        stableVersionId: kernelState.stableVersionId,
+        sqliteOk: true,
+        sqliteSizeBytes: 0,
+        deadLetterCount: 0,
+        eventsTotal: 0,
+        controlEnabled: Boolean(filters.controlEnabled),
+      };
+      base.hosts = hosts
+        .filter((h) => !filters.host || h.id === filters.host)
+        .map((h) => ({
+          id: h.id,
+          displayName: h.displayName,
+          available: h.available,
+          configured: h.configured,
+          binaryVersion: h.binaryVersion ? clean(h.binaryVersion) : null,
+          healthStatus: h.available && h.configured ? "healthy" : h.available ? "unconfigured" : "unavailable",
+        }));
+    }
+  } catch (err) {
+    problems.push(`SQLite 遥测读取失败: ${clean(err instanceof Error ? err.message : String(err))}`);
+  }
+
+  return base;
 }
 
-const assets = new Map([
+const staticAssets = new Map<string, [string, string]>([
   ["/", ["index.html", "text/html"]],
   ["/app.css", ["app.css", "text/css"]],
-  ["/js/app.js", ["js/app.js", "text/javascript"]],
-  ["/js/types.js", ["js/types.js", "text/javascript"]],
-  ["/js/format.js", ["js/format.js", "text/javascript"]],
-  ["/js/graph.js", ["js/graph.js", "text/javascript"]],
-  ["/js/views.js", ["js/views.js", "text/javascript"]],
 ]);
 
-export async function startDashboard(project: string, port = 0) {
+function resolveAsset(path: string): [string, string] | undefined {
+  const direct = staticAssets.get(path);
+  if (direct) return direct;
+  const jsMatch = /^\/js\/([a-z0-9-]+\.js)$/i.exec(path);
+  if (!jsMatch) return undefined;
+  const file = jsMatch[1];
+  const jsDir = new URL("../dashboard/js/", import.meta.url);
+  try {
+    if (readdirSync(jsDir).includes(file)) return [`js/${file}`, "text/javascript"];
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export async function startDashboard(project: string, port = 0, options: { allowControl?: boolean } = {}) {
   const root = realpathSync(project);
   if (!statSync(root).isDirectory()) throw new Error("Expected a project directory");
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid port");
+  const allowControl = Boolean(options.allowControl);
+
   const server = createServer((req, res) => {
     const address = "127.0.0.1:" + req.socket.localPort;
     res.setHeader("Cache-Control", "no-store");
@@ -210,20 +725,121 @@ export async function startDashboard(project: string, port = 0) {
       res.writeHead(403).end();
       return;
     }
-    if (req.method !== "GET") { res.writeHead(405, { Allow: "GET" }).end(); return; }
-    const path = req.url ?? "";
+
+    const rawUrl = req.url ?? "";
+    const parsedUrl = new URL(rawUrl, `http://${address}`);
+    const path = parsedUrl.pathname;
+
+    // Preserve explicit test security rule: arbitrary ?file=... probes on /api/project are 404
+    if (parsedUrl.searchParams.has("file")) {
+      res.writeHead(404).end();
+      return;
+    }
+
+    if (path === "/api/control") {
+      if (req.method !== "POST") {
+        res.writeHead(405, { Allow: "POST" }).end();
+        return;
+      }
+      if (req.headers["x-devloop-view"] !== "1") {
+        res.writeHead(403).end();
+        return;
+      }
+      if (!allowControl) {
+        res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" }).end(
+          JSON.stringify({ ok: false, error: "Read-only dashboard. Start with --allow-control to enable runtime actions." })
+        );
+        return;
+      }
+      let bodyStr = "";
+      req.on("data", (chunk) => {
+        bodyStr += String(chunk);
+        if (bodyStr.length > 16384) req.destroy();
+      });
+      req.on("end", () => {
+        try {
+          const payload = JSON.parse(bodyStr || "{}") as { action?: string; versionId?: string; reason?: string };
+          const mgr = new DaemonServiceManager({ projectDir: root, skipSystemRegistration: true });
+          if (payload.action === "pause") {
+            const st = mgr.pause();
+            res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, state: st }));
+            return;
+          }
+          if (payload.action === "resume") {
+            const st = mgr.resume();
+            res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, state: st }));
+            return;
+          }
+          if (payload.action === "rollback" && payload.versionId) {
+            const storage = openStorage(root);
+            try {
+              const policy = new PolicyEngine(root).evaluate(
+                { actor: "dashboard", origin: "user_goal", action: "rollback", projectDir: root, target: payload.versionId },
+                storage
+              );
+              if (!policy.allowed) {
+                res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: false, error: policy.reason }));
+                return;
+              }
+              const rb = new PromotionManager().rollback(storage, payload.versionId, payload.reason || "Dashboard rollback");
+              res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: rb.rolledBack, result: rb }));
+              return;
+            } finally {
+              storage.close();
+            }
+          }
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: false, error: "Unsupported control action" }));
+        } catch (err) {
+          res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" }).end(
+            JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Control failed" })
+          );
+        }
+      });
+      return;
+    }
+
+    if (req.method !== "GET") {
+      res.writeHead(405, { Allow: "GET" }).end();
+      return;
+    }
+
     try {
       if (path === "/api/project") {
-        if (req.headers["x-devloop-view"] !== "1") { res.writeHead(403).end(); return; }
-        const body = JSON.stringify(dashboardData(root));
+        if (req.headers["x-devloop-view"] !== "1") {
+          res.writeHead(403).end();
+          return;
+        }
+        const since = parsedUrl.searchParams.get("since") ?? undefined;
+        const host = parsedUrl.searchParams.get("host") ?? undefined;
+        const skill = parsedUrl.searchParams.get("skill") ?? undefined;
+        const body = JSON.stringify(dashboardData(root, { since, host, skill, controlEnabled: allowControl }));
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(body);
         return;
       }
-      const asset = assets.get(path);
-      if (!asset) { res.writeHead(path === "/favicon.ico" ? 204 : 404).end(); return; }
+      if (path === "/api/export") {
+        if (req.headers["x-devloop-view"] !== "1") {
+          res.writeHead(403).end();
+          return;
+        }
+        const body = JSON.stringify(dashboardData(root, { controlEnabled: allowControl }), null, 2);
+        const safeAsciiName = basename(root).replace(/[^a-zA-Z0-9._-]/g, "_") || "project";
+        const utf8Name = encodeURIComponent(`devloop-${basename(root)}-report.json`);
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="devloop-${safeAsciiName}-report.json"; filename*=UTF-8''${utf8Name}`,
+        }).end(body);
+        return;
+      }
+      const asset = resolveAsset(path);
+      if (!asset) {
+        res.writeHead(path === "/favicon.ico" ? 204 : 404).end();
+        return;
+      }
       const body = readFileSync(new URL("../dashboard/" + asset[0], import.meta.url));
       res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8" }).end(body);
-    } catch { res.writeHead(500).end("Unable to read dashboard data."); }
+    } catch {
+      res.writeHead(500).end("Unable to read dashboard data.");
+    }
   });
   await new Promise<void>((ok, fail) => {
     server.once("error", fail);
@@ -233,12 +849,21 @@ export async function startDashboard(project: string, port = 0) {
 }
 
 export async function runDashboard(args: string[]) {
-  const { values } = parseArgs({ args, options: {
-    project: { type: "string" }, port: { type: "string" }, help: { type: "boolean", short: "h" },
-  } });
-  if (values.help) return console.log("dashboard [--project DIR] [--port 0..65535]  Start the read-only local project dashboard.");
+  const { values } = parseArgs({
+    args,
+    options: {
+      project: { type: "string" },
+      port: { type: "string" },
+      "allow-control": { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help)
+    return console.log("dashboard [--project DIR] [--port 0..65535] [--allow-control]  Start the local engineering console.");
   if (values.port !== undefined && !/^\d+$/.test(values.port)) throw new Error("Invalid port");
-  const server = await startDashboard(values.project ?? ".", Number(values.port ?? "0"));
+  const server = await startDashboard(values.project ?? ".", Number(values.port ?? "0"), {
+    allowControl: Boolean(values["allow-control"]),
+  });
   const addr = server.address();
   if (addr && typeof addr === "object") console.log("DevLoop http://127.0.0.1:" + addr.port + "/  (Ctrl+C to stop)");
   return server;

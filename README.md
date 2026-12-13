@@ -20,15 +20,15 @@ DevLoop gives agents a shared map of a codebase, design references and durable t
 
 ## Quick start
 
-From the target repository with Node.js 18 or later, run
+From the target repository with Node.js 22.13+ (with built-in SQLite), run
 
 ```sh
 npx devloop-skills@latest init
-npx devloop-skills@latest design
+npx devloop-skills@latest status
 npx devloop-skills@latest verify
 ```
 
-`init` installs the skills, rules, roles and project knowledge for all four hosts. Select one with `--target codex`, `--target snow-cli`, `--target snow-app` or `--target antigravity`. Preview with `--dry-run`. See [WORKFLOW.md](WORKFLOW.md) for host activation, evidence and project files.
+`init` installs the skills, rules, roles, unified configuration (`.agents/rules/devloop.config.json`), SQLite store (`.agents/state/devloop.sqlite`) and `RecoveryKernel` baseline for all four hosts. Select one with `--target codex`, `--target snow-cli`, `--target snow-app` or `--target antigravity`. Preview with `--dry-run`. See [WORKFLOW.md](WORKFLOW.md) and the [v1.0.0 Complete Manual](docs/v1.0.0-manual.en.md).
 
 ## Run a task
 
@@ -62,13 +62,16 @@ devloop-skills sync-rules --scope global --dry-run
 devloop-skills sync-rules --scope project --dry-run
 ```
 
-## Autonomous evolution in 0.6.0
+## Autonomous Recursive Self-Evolution in v1.0.0
 
-Use `devloop-skills autonomy once` to mine local task records, `autonomy daemon` to poll and `autonomy status` to inspect recent events. These commands require Node 22.13+ with SQLite. Skill promotion requires explicit targets and two evaluators. See [configuration and limitations](EVOLUTION.md).
+DevLoop v1.0.0 connects three interlocking closed loops backed by SQLite (`devloop.sqlite`), an independent `PolicyEngine`, and a standalone `RecoveryKernel` (`bin/supervisor.mjs`):
 
-## Evolution in 0.5.0
+- **Unified Runtime & Daemon**: `devloop-skills start|stop|pause|resume|status|health` and cross-platform `daemon install|start|stop|status|logs|uninstall` (Linux `systemd --user`, macOS `LaunchAgent`, Windows Task XML).
+- **Automatic Feedback, Memory & Regressions**: Semantic error clustering (`src/feedback/engine.ts`), 15-type memory lifecycle with conflict audit and counter-example quarantine (`src/learning/knowledge-lifecycle.ts`), and automated red/green regression generation (`src/benchmark/generator.ts`).
+- **Multi-Strategy Skill Evolution, Canary & Cross-Project**: 8 candidate strategies (`A`–`H`), built-in paired statistical evaluator (`development` + `holdout` + veto gates), atomic multi-file & copy-sync promotion, live Canary rollout with auto-rollback and blacklisting, and sanitized cross-project knowledge transfer.
+- **Recursive Meta-Evolution & Self-Development**: `devloop-skills research run`, `devloop-skills self inspect|verify|improve`, and `devloop-skills generations run` — dynamically compiling and executing successive algorithm generations (`Gen 0 -> Gen 1 -> Gen 2 -> Gen 3`) in isolated workspaces with independent boot verification.
 
-Use [the evolution guide](EVOLUTION.md) to replay tasks, review retrieval feedback, compare host reports and evaluate skill changes. Run `devloop-skills suite` for 100 offline scenarios. Inspect 16 metrics in the dashboard. [Business policies and debt](GOVERNANCE.md) covers state transitions and audit history.
+See [EVOLUTION.md](EVOLUTION.md), [GOVERNANCE.md](GOVERNANCE.md), and the [v1.0.0 Manual](docs/v1.0.0-manual.en.md).
 
 ## Engineering tools in 0.4.2
 
@@ -98,6 +101,8 @@ Run `npm ci` and `npm run build` from source. Published packages contain compile
 Initialization configures supported native role files and hooks. Use `activate` to restore missing registrations. Local customizations are preserved. Go, Python and Chrome are needed for their respective checks. Run `npm ci` when working from source. Host benchmarks and multi-role runs invoke your authenticated provider. Opt into role routing with `--team auto`.
 
 ## Skills
+
+Each skill keeps its decisions and examples in its own directory. Follow the linked guides when needed, for example [React request races](skills/react-typescript-engineering/references/data-and-rendering.md), [reference screens](skills/design-system/references/screen-map.md), [web platform choices](skills/modern-web-guidance/references/platform-decisions.md), [browser probes](skills/ui-verification/references/browser-probes.md) and [runtime triage](skills/browser-devtools-debugging/references/runtime-triage.md). The guides credit community practices and work without installing the cited skills.
 
 | Skill | Use for | Output |
 | --- | --- | --- |
@@ -132,8 +137,8 @@ Initialization configures supported native role files and hooks. Use `activate` 
 | [`technical-debt`](skills/technical-debt/SKILL.md) | prioritizing maintenance work or investigating long-term architecture drift | Rank maintenance work by measured risk and effort |
 | [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | changing user-facing documentation, reviewing examples or reconciling stale instructions with a release | Check examples and reconcile docs with shipped behavior |
 | [`retro`](skills/retro/SKILL.md) | "retro", "what should we improve" | Environment improvements, most severe first |
-| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | Building or reviewing web UI, HTML, CSS, or browser APIs | Baseline Web Platform standards, native semantics, accessibility, zero legacy hacks |
-| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19, TypeScript, Vite, or pnpm monorepo work | Strict type safety, zero request waterfalls, bundle splitting, clean composition |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | Building or reviewing web UI, HTML, CSS, or browser APIs | Native controls, accessibility checks and browser fallbacks |
+| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React and TypeScript data, components and bundles | Typed boundaries, request dependencies, state ownership and measured render costs |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | Live browser, React DevTools, LCP, or memory debugging | Console/Network triage, React tree inspection, performance traces via DevTools MCP or Playwright |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go or Java (Spring Boot) backend development | Clean module boundaries, transactions, idempotency, error handling, test gates |
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | Parallel multi-module research, disjoint batches, or diff review | Disjoint file ownership, self-contained briefs, evidence-gated acceptance across Snow CLI, Snow App, Antigravity, and Codex |

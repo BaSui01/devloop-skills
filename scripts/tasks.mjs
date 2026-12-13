@@ -108,7 +108,7 @@ function makeTask(opts) {
   requireValue(mode !== "continuous" || opts.budget, "Continuous mode needs an explicit --budget");
   if (opts["check-digest"]) requireValue(/^[a-f0-9]{64}$/.test(opts["check-digest"]), "Invalid verification digest");
   return {
-    id: randomUUID(), version: "0.6.0", goal: opts.subject, mode,
+    id: randomUUID(), version: "1.0.0", goal: opts.subject, mode,
     requiredCheck: opts["check-digest"],
     phase: ["manual", "assisted"].includes(mode) ? "awaiting-approval" : "working",
     budget: number(opts.budget ?? 6, "Budget", 100), attempts: 0,
@@ -256,11 +256,10 @@ function brief(task, role) {
 function advance(state, replacement) {
   if (state.current) {
     const { id, phase, goal, attempts, evidence, artifacts, reason, usage } = state.current;
-    const checks = state.current.checks.map(({ digest, exitCode, fingerprint, ok, gate, at }) =>
-      ({ digest, exitCode, fingerprint, ok, gate, at }));
+    const checks = state.current.checks.map(({ digest, exitCode, fingerprint, ok, gate, at, output }) =>
+      ({ digest, exitCode, fingerprint, ok, gate, at, ...(output ? { output: String(output).slice(-500) } : {}) }));
     const { criteria, required, scope, startedAt, endedAt, version, feedback, diagnoses, timeline } = state.current;
     state.history.push({ criteria, required, scope, startedAt, endedAt, version, feedback, diagnoses, timeline, id, phase, goal, attempts, evidence, artifacts, checks, reason, usage });
-    state.history = state.history.slice(-50);
   }
   state.current = replacement;
 }

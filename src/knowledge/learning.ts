@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readData, saveData } from "../../scripts/project-files.mjs";
 import { evidenceFile } from "../../scripts/tasks-state.mjs";
 import { addMemory } from "../../scripts/memory.mjs";
+import { readAllTasksFromSqlite } from "../storage/sync-bridge.js";
 import { normalize, scopePath, sensitive } from "./rank.js";
 
 const target = ".agents/state/learning.json";
@@ -44,7 +45,12 @@ export function learn(root: string, action: string, subject?: string, options: O
     // arguments can contain credentials, user data or instructions.
     const state = readData(root, ".agents/state/current-task.json", {});
     const groups = new Map<string, string[]>();
-    const tasks: Run[] = [...(state.history ?? []), ...(state.current ? [state.current] : [])];
+    const jsonTasks: Run[] = [...(state.history ?? []), ...(state.current ? [state.current] : [])];
+    const sqliteTasks = readAllTasksFromSqlite(root) as unknown as Run[];
+    const taskMap = new Map<string, Run>();
+    for (const t of jsonTasks) if (t?.id) taskMap.set(t.id, t);
+    for (const t of sqliteTasks) if (t?.id) taskMap.set(t.id, t);
+    const tasks: Run[] = [...taskMap.values()];
     const strategies = new Map<string,string[]>();
     for (const task of tasks) {
       if (module !== "." && !task.scope?.includes(module)) continue;

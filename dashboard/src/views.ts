@@ -1,8 +1,8 @@
 import type {
   ChangeItem,
   DashboardData,
+  DashboardFilters,
   EvolutionDimension,
-  EvolutionMetricKey,
   FileIndexNode,
   TaskCheckpoint,
 } from "./types.js";
@@ -10,61 +10,75 @@ import {
   boxSection,
   chipList,
   count,
-  decimalFmt,
   emptyState,
   esc,
+  formatDecimal,
+  formatPercent,
+  formatUsd,
   labelTag,
   lineItem,
   linkTo,
   meterBar,
   metricsGrid,
-  percentFmt,
   qs,
   statusTag,
   time,
-  usdFmt,
 } from "./format.js";
 import { renderDiagram } from "./graph.js";
+import {
+  DIMENSION_TITLES,
+  EVOLUTION_FIELDS,
+  getLocale,
+  t,
+} from "./i18n.js";
 
-export const DIMENSIONS: Record<EvolutionDimension, string> = {
-  versions: "版本",
-  hosts: "宿主",
-  models: "模型",
-  skills: "技能",
-  strategies: "协作方式",
-};
+let nextSearchId = 0;
 
 export function searchable<T>(
   items: T[],
   renderItem: (item: T) => string,
+  toSearchText: (item: T) => string,
   placeholder: string,
   blank: string,
 ): string {
   if (!items.length) return blank;
-  const area = `<div class="filter"><input type="search" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}"><span id="matches"></span></div><div id="items"></div>`;
+  const searchId = ++nextSearchId;
+  const area = `<div class="search-scope" data-search-id="${searchId}">
+    <div class="filter">
+      <input type="search" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}">
+      <span class="matches" data-matches></span>
+    </div>
+    <div id="items" data-items></div>
+  </div>`;
 
   queueMicrotask(() => {
-    const field = qs<HTMLInputElement>("#view input");
-    if (!field) return;
+    const scope = qs<HTMLElement>(`[data-search-id="${searchId}"]`);
+    const field = scope?.querySelector<HTMLInputElement>("input[type='search']");
+    const matchesEl = scope?.querySelector<HTMLElement>("[data-matches]");
+    const itemsEl = scope?.querySelector<HTMLElement>("[data-items]");
+    if (!field || !matchesEl || !itemsEl) return;
+
+    const indexed = items.map((item) => ({
+      item,
+      text: toSearchText(item).toLowerCase(),
+    }));
+
     const update = (): void => {
       const query = field.value.toLowerCase().trim();
-      const subset = items.filter((it) =>
-        JSON.stringify(it).toLowerCase().includes(query),
-      );
-      const matchesEl = qs("#matches");
-      const itemsEl = qs("#items");
-      if (matchesEl) matchesEl.textContent = `${count(subset.length)} 条`;
-      if (itemsEl) {
-        itemsEl.innerHTML =
-          subset.slice(0, 200).map(renderItem).join("") ||
-          emptyState("没有符合条件的记录，请更换关键词");
-        if (subset.length > 200) {
-          itemsEl.innerHTML += emptyState(
-            "已显示前 200 条，可继续输入关键词缩小范围",
-          );
-        }
+      const subset = query
+        ? indexed.filter((entry) => entry.text.includes(query)).map((e) => e.item)
+        : items;
+      matchesEl.textContent = `${count(subset.length)} ${t("条", "items")}`;
+      itemsEl.innerHTML =
+        subset.slice(0, 200).map(renderItem).join("") ||
+        emptyState(t("没有符合条件的记录，请更换关键词", "No matching records found."));
+      if (subset.length > 200) {
+        itemsEl.innerHTML += emptyState(
+          t("已显示前 200 条，可继续输入关键词缩小范围", "Showing first 200 items. Narrow your search to see more."),
+        );
       }
     };
+
     field.addEventListener("input", update);
     update();
   });
@@ -73,27 +87,29 @@ export function searchable<T>(
 }
 
 function renderSummary(data: DashboardData): string {
-  const t = data.current;
-  if (!t) {
+  const task = data.current;
+  if (!task) {
     return emptyState(
-      "当前没有任务。可在终端创建任务后刷新。",
+      t("当前没有任务。可在终端创建任务后刷新。", "No active task. Start one from the terminal and refresh."),
       'devloop-skills task start "目标"',
     );
   }
   const scopeText =
-    t.scope.map((p) => (p === "." ? "项目根目录" : p)).join("、") || "未记录";
+    task.scope
+      .map((p) => (p === "." ? t("项目根目录", "Project root") : p))
+      .join(t("、", ", ")) || t("未记录", "Unrecorded");
   return `<div class="summary">
-    ${statusTag(t.phase)}
-    <h3>${esc(t.goal)}</h3>
-    <small>工作范围　${esc(scopeText)}</small>
-    ${meterBar("检查次数", t.attempts, t.budget)}
-    ${meterBar("角色调用", t.usage.calls, t.usage.maxCalls)}
-    ${linkTo("checks", "查看验收记录")}
+    ${statusTag(task.phase)}
+    <h3>${esc(task.goal)}</h3>
+    <small>${t("工作范围", "Scope")}　${esc(scopeText)}</small>
+    ${meterBar(t("检查次数", "Checks"), task.attempts, task.budget)}
+    ${meterBar(t("角色调用", "Agent Calls"), task.usage.calls, task.usage.maxCalls)}
+    ${linkTo("checks", t("查看验收记录", "View check records"))}
   </div>`;
 }
 
 export function renderChangeItem(item: ChangeItem): string {
-  const mark = item.status === "??" ? "新增" : item.status.trim();
+  const mark = item.status === "??" ? t("新增", "NEW") : item.status.trim();
   const diff =
     item.plus !== undefined
       ? `<span class="delta">+${item.plus} <em>−${item.minus ?? 0}</em></span>`
@@ -105,10 +121,13 @@ export function renderChangeItem(item: ChangeItem): string {
   );
 }
 
-function renderTaskItem(t: TaskCheckpoint): string {
+function renderTaskItem(task: TaskCheckpoint): string {
   return `<details>
-    <summary>${statusTag(t.phase)} ${esc(t.goal)}</summary>
-    ${lineItem(`检查 ${t.checks.length} 次`, t.evidence.join(" · ") || "无已记录证据")}
+    <summary>${statusTag(task.phase)} ${esc(task.goal)}</summary>
+    ${lineItem(
+      t(`检查 ${task.checks.length} 次`, `${task.checks.length} check(s)`),
+      task.evidence.join(" · ") || t("无已记录证据", "No recorded evidence"),
+    )}
   </details>`;
 }
 
@@ -116,19 +135,26 @@ export function renderHome(
   data: DashboardData,
   fileIndex: FileIndexNode[],
   selected: string | undefined,
+  canGoBack: boolean,
 ): string {
   const g = data.graph;
+  const rt = data.runtime;
   const topMetrics = metricsGrid([
-    ["索引文件", g.files.length, "graph"],
-    ["符号定义", g.available ? g.symbols : null, "graph"],
-    ["依赖记录", g.available ? g.edges : null, "graph"],
-    ["工作区变更", data.changes?.length, "changes"],
-    ["项目记忆", data.memory.length, "memory"],
+    [t("索引文件", "Indexed Files"), g.files.length, "graph"],
+    [t("依赖记录", "Dependencies"), g.available ? g.edges : null, "graph"],
+    [t("待执行队列", "Queued Tasks"), data.queue.length, "tasks"],
+    [t("项目记忆", "Memory"), data.memory.length, "memory"],
+    [t("实验次数", "Experiments"), data.experiments?.length ?? 0, "autonomy"],
+    [t("事件总数", "Events"), rt?.eventsTotal ?? 0, "telemetry"],
   ]);
 
   const changesHtml =
     data.changes?.slice(0, 4).map(renderChangeItem).join("") ||
-    emptyState(data.changes ? "未发现可显示的改动" : "工作区未连接 Git");
+    emptyState(
+      data.changes
+        ? t("未发现可显示的改动", "No displayable changes")
+        : t("工作区未连接 Git", "Git repository not detected"),
+    );
 
   const memoryHtml =
     data.memory
@@ -137,52 +163,79 @@ export function renderHome(
         lineItem(
           item.text.split(" — ")[0] ?? item.text,
           "",
-          labelTag(item.stale ? "需复核" : item.kind, item.stale ? "amber" : ""),
+          labelTag(
+            item.stale ? t("需复核", "Stale") : item.kind,
+            item.stale ? "amber" : "",
+          ),
         ),
       )
-      .join("") || emptyState("尚无决策记录");
+      .join("") || emptyState(t("尚无决策记录", "No decision notes yet"));
 
-  const stackHtml = g.stack.length ? boxSection("项目技术栈", chipList(g.stack)) : "";
+  const runtimeHtml = rt
+    ? boxSection(
+        t("自主系统运行态", "Autonomous Runtime Status"),
+        `<div class="summary">
+          <div class="control-row">
+            ${statusTag(rt.daemonStatus)}
+            ${labelTag(rt.kernelHealthy ? t("恢复内核正常", "Recovery Kernel OK") : t("恢复内核异常", "Kernel Degraded"), rt.kernelHealthy ? "green" : "red")}
+            ${labelTag(rt.sqliteOk ? t("SQLite 完整", "SQLite OK") : t("SQLite 异常", "SQLite Error"), rt.sqliteOk ? "green" : "red")}
+            ${rt.deadLetterCount > 0 ? labelTag(`${rt.deadLetterCount} DLQ`, "amber") : ""}
+          </div>
+          <small>${t("当前版本", "Active Version")}: ${esc(rt.activeVersionId ?? "workspace")} · ${t("稳定基线", "Stable")}: ${esc(rt.stableVersionId ?? "workspace")}</small>
+        </div>`,
+        "autonomy",
+      )
+    : "";
+
+  const stackHtml = g.stack.length
+    ? boxSection(t("项目技术栈", "Tech Stack"), chipList(g.stack))
+    : "";
 
   return `${topMetrics}
+    ${runtimeHtml}
     <div class="primary">
-      <div id="map">${renderDiagram(g, fileIndex, selected, "home")}</div>
-      ${boxSection("当前任务", renderSummary(data), "tasks")}
+      <div id="map">${renderDiagram(g, fileIndex, selected, "home", canGoBack)}</div>
+      ${boxSection(t("当前任务", "Current Task"), renderSummary(data), "tasks")}
     </div>
     <div class="split">
-      ${boxSection("文件变更", changesHtml, "changes")}
-      ${boxSection("项目记忆", memoryHtml, "memory")}
+      ${boxSection(t("文件变更", "File Changes"), changesHtml, "changes")}
+      ${boxSection(t("项目记忆", "Project Memory"), memoryHtml, "memory")}
     </div>
     ${stackHtml}`;
 }
 
 export function renderTasks(data: DashboardData): string {
-  const t = data.current;
-  const budget = t?.usage;
+  const task = data.current;
+  const budget = task?.usage;
+  const b = data.budget;
   const budgetHtml =
-    budget && t
-      ? lineItem("执行模式", t.mode) +
+    budget && task
+      ? lineItem(t("执行模式", "Mode"), task.mode) +
         lineItem(
-          "时间范围",
+          t("时间范围", "Time Window"),
           time(budget.startedAt)
-            ? `${time(budget.startedAt)} 至 ${time(budget.deadline) || "未设截止"}`
-            : "暂无计时记录",
+            ? `${time(budget.startedAt)} ${t("至", "to")} ${time(budget.deadline) || t("未设截止", "No deadline")}`
+            : t("暂无计时记录", "No timing recorded"),
         ) +
         lineItem(
-          "预计费用",
+          t("预计费用", "Estimated Cost"),
           budget.estimatedCostUsd == null
-            ? "未提供费用数据"
+            ? t("未提供费用数据", "No cost data")
             : `$${budget.estimatedCostUsd}${budget.maxCostUsd == null ? "" : ` / $${budget.maxCostUsd}`}`,
         ) +
-        (budget.lastBlock ? lineItem("最近阻塞", budget.lastBlock) : "")
-      : emptyState("暂无预算");
+        (budget.lastBlock ? lineItem(t("最近阻塞", "Last Block"), budget.lastBlock) : "")
+      : b
+        ? lineItem(t("每日调用配额", "Daily Call Quota"), `${b.dailySpentCalls} (+${b.dailyReservedCalls}) / ${b.dailyMaxCalls ?? "∞"}`) +
+          lineItem(t("付费模型权限", "Paid Calls"), b.allowPaidModelCalls ? t("已授权", "Authorized") : t("未授权 (安全默认)", "Disabled (Safe Default)")) +
+          lineItem(t("总 Token 消耗", "Total Tokens"), count(b.totalTokens))
+        : emptyState(t("暂无预算", "No budget data"));
 
   return `<div class="split">
-      ${boxSection("当前任务", renderSummary(data))}
-      ${boxSection("执行预算", budgetHtml)}
+      ${boxSection(t("当前任务", "Current Task"), renderSummary(data))}
+      ${boxSection(t("执行预算", "Execution Budget"), budgetHtml)}
     </div>
-    ${boxSection("待执行", data.queue.map(renderTaskItem).join("") || emptyState("队列为空"))}
-    ${boxSection("历史任务", data.history.map(renderTaskItem).join("") || emptyState("尚无历史任务"))}`;
+    ${boxSection(t("待执行", "Queued"), data.queue.map(renderTaskItem).join("") || emptyState(t("队列为空", "Queue is empty")))}
+    ${boxSection(t("历史任务", "History"), data.history.map(renderTaskItem).join("") || emptyState(t("尚无历史任务", "No historical tasks")))}`;
 }
 
 export function renderAgents(data: DashboardData): string {
@@ -190,17 +243,17 @@ export function renderAgents(data: DashboardData): string {
   const team = data.parallel;
   const parallel = team.workers.length
     ? boxSection(
-        "并行任务",
-        lineItem("运行状态", `${team.status}　${count(team.calls)} 次调用`) +
+        t("并行任务", "Parallel Workers"),
+        lineItem(t("运行状态", "Status"), `${team.status}　${count(team.calls)} ${t("次调用", "calls")}`) +
           team.workers
             .map((w) =>
               lineItem(
                 w.goal || w.id,
                 [
                   w.host,
-                  w.scope.join("、"),
-                  w.dependsOn.length ? `依赖 ${w.dependsOn.join("、")}` : "",
-                  w.files.join("、"),
+                  w.scope.join(t("、", ", ")),
+                  w.dependsOn.length ? `${t("依赖", "Depends on")} ${w.dependsOn.join(t("、", ", "))}` : "",
+                  w.files.join(t("、", ", ")),
                 ]
                   .filter(Boolean)
                   .join("　"),
@@ -220,7 +273,7 @@ export function renderAgents(data: DashboardData): string {
           labelTag(e.status),
         ),
       )
-      .join("") || emptyState("当前任务尚无调用记录");
+      .join("") || emptyState(t("当前任务尚无调用记录", "No agent calls in current task"));
 
   const handoffs =
     data.agents
@@ -228,53 +281,63 @@ export function renderAgents(data: DashboardData): string {
         lineItem(
           `${item.role} / ${item.host}`,
           item.evidence.join(" · "),
-          labelTag(item.readOnly ? "只读" : "开发", item.readOnly ? "" : "blue"),
+          labelTag(
+            item.readOnly ? t("只读", "Read-only") : t("开发", "Write"),
+            item.readOnly ? "" : "blue",
+          ),
         ),
       )
-      .join("") || emptyState("未记录角色交接，团队任务运行后会出现在这里");
+      .join("") || emptyState(t("未记录角色交接，团队任务运行后会出现在这里", "No agent handoffs recorded yet"));
 
   return `${parallel}
-    ${boxSection("本次调用", currentEvents)}
-    ${boxSection(data.previousTeam ? "上一组角色交接" : "角色交接", handoffs)}`;
+    ${boxSection(t("本次调用", "Current Calls"), currentEvents)}
+    ${boxSection(
+      data.previousTeam ? t("上一组角色交接", "Previous Team Handoffs") : t("角色交接", "Agent Handoffs"),
+      handoffs,
+    )}`;
 }
 
 export function renderChecks(data: DashboardData): string {
-  const t = data.current;
-  if (!t) return boxSection("验收记录", emptyState("没有进行中的任务"));
+  const task = data.current;
+  if (!task) {
+    return boxSection(t("验收记录", "Checks"), emptyState(t("没有进行中的任务", "No active task")));
+  }
 
-  const criteria = t.acceptance.length
-    ? t.acceptance
-    : t.criteria.map((criterion, i) => ({
+  const criteria = task.acceptance.length
+    ? task.acceptance
+    : task.criteria.map((criterion, i) => ({
         criterion,
-        evidence: t.evidence[i] ?? "",
+        evidence: task.evidence[i] ?? "",
         status:
-          t.phase === "completed" && t.evidence[i] ? "PASSED" : "NOT_VERIFIED",
+          task.phase === "completed" && task.evidence[i]
+            ? "PASSED"
+            : "NOT_VERIFIED",
       }));
 
   return `${boxSection(
-    "验收条件",
+    t("验收条件", "Acceptance Criteria"),
     criteria
       .map((item) =>
         lineItem(item.criterion, item.evidence, statusTag(item.status)),
       )
-      .join("") || emptyState("未配置验收条件"),
+      .join("") || emptyState(t("未配置验收条件", "No acceptance criteria configured")),
   )}
     ${boxSection(
-      "检查记录",
-      t.checks
+      t("检查记录", "Check Runs"),
+      task.checks
         .map((c) =>
           lineItem(
             c.gate,
-            `${time(c.at)}　退出码 ${c.exitCode ?? "未知"}`,
+            `${time(c.at)}　${t("退出码", "Exit")} ${c.exitCode ?? t("未知", "unknown")}`,
             statusTag(c.ok ? "PASSED" : "FAILED"),
           ),
         )
-        .join("") || emptyState("尚未执行检查"),
+        .join("") || emptyState(t("尚未执行检查", "No checks run yet")),
     )}
     ${boxSection(
-      "证据文件",
-      t.artifacts.map((a) => lineItem(a.name, a.path)).join("") ||
-        emptyState("未附加证据文件"),
+      t("证据文件", "Artifacts"),
+      task.artifacts.map((a) => lineItem(a.name, a.path)).join("") ||
+        emptyState(t("未附加证据文件", "No artifacts attached")),
     )}`;
 }
 
@@ -292,117 +355,339 @@ export function renderDesign(data: DashboardData): string {
         ),
       )
       .join("") ||
-    emptyState("尚无视觉基线", "devloop-skills visual capture --help");
+    emptyState(t("尚无视觉基线", "No visual baselines yet"), "devloop-skills visual capture --help");
 
-  return `${boxSection("视觉基线", baselines)}
-    ${boxSection("复用组件", components.length ? chipList(components) : emptyState("未发现组件引用"))}
-    ${boxSection("样式与主题变量", searchable(tokens, (text) => lineItem(text), "搜索样式或颜色值", emptyState("未发现样式声明")))}`;
+  return `${boxSection(t("视觉基线", "Visual Baselines"), baselines)}
+    ${boxSection(t("复用组件", "Components"), components.length ? chipList(components) : emptyState(t("未发现组件引用", "No components found")))}
+    ${boxSection(
+      t("样式与主题变量", "Design Tokens & Styles"),
+      searchable(
+        tokens,
+        (text) => lineItem(text),
+        (text) => text,
+        t("搜索样式或颜色值", "Search style tokens or colors"),
+        emptyState(t("未发现样式声明", "No style tokens found")),
+      ),
+    )}`;
 }
 
 export function renderEvolution(
   data: DashboardData,
   dimension: EvolutionDimension,
+  hideEmptyMetrics: boolean,
 ): string {
   const report = data.evolution;
   if (!report) {
-    return boxSection("任务统计", emptyState("数据暂不可用，请刷新重试。"));
+    return boxSection(t("任务统计", "Evolution Metrics"), emptyState(t("数据暂不可用，请刷新重试。", "Data unavailable. Please refresh.")));
   }
   if (!report.tasks) {
     return boxSection(
-      "任务统计",
+      t("任务统计", "Evolution Metrics"),
       emptyState(
-        "还没有可统计的任务。完成任务后刷新即可查看。",
+        t("还没有可统计的任务。完成任务后刷新即可查看。", "No completed tasks recorded yet."),
         "devloop-skills task status",
       ),
     );
   }
 
-  const fields: Array<[string, EvolutionMetricKey, string?]> = [
-    ["任务成功率", "successRate"],
-    ["首次通过率", "firstPassRate"],
-    ["需求覆盖率", "coverage"],
-    ["失败恢复率", "recoveryRate"],
-    ["用户纠正率", "correctionRate"],
-    ["重复失败率", "repeatFailureRate"],
-    ["回归率", "regressionRate"],
-    ["误报完成率", "falseCompletionRate"],
-    ["上下文准确率", "contextPrecision"],
-    ["上下文召回率", "contextRecall"],
-    ["记忆有效率", "memoryEffectiveness"],
-    ["不必要提问", "unnecessaryQuestions", " 次/任务"],
-    ["每次成功调用", "callsPerSuccess", " 次"],
-    ["每次成功估算费用", "estimatedUsdPerSuccess", "USD"],
-    ["每次成功消耗", "tokensPerSuccess", " Token"],
-    ["每次成功耗时", "secondsPerSuccess", " 秒"],
-  ];
-
-  const choices = (Object.entries(DIMENSIONS) as Array<[EvolutionDimension, string]>)
+  const locale = getLocale();
+  const dimensions = DIMENSION_TITLES[locale];
+  const choices = (Object.entries(dimensions) as Array<[EvolutionDimension, string]>)
     .map(
       ([id, title]) =>
         `<option value="${id}" ${id === dimension ? "selected" : ""}>${title}</option>`,
     )
     .join("");
 
-  const samples = [{ ...report, name: "全部任务" }, ...report[dimension]];
+  const samples = [
+    { ...report, name: t("全部任务", "All Tasks") },
+    ...report[dimension],
+  ];
   const headings = samples
     .map(
       (v) =>
-        `<th scope="col">${esc(v.name || "未知")}<small>${count(v.tasks)} 个任务</small></th>`,
+        `<th scope="col">${esc(v.name || t("未知", "Unknown"))}<small>${count(v.tasks)} ${t("个任务", "tasks")}</small></th>`,
     )
     .join("");
 
-  const body = fields
-    .map(([title, key, unit]) => {
-      const cells = samples
-        .map((v) => {
-          const value = v.metrics[key];
-          const text =
-            value == null
-              ? "—"
-              : unit === "USD"
-                ? usdFmt.format(value)
-                : unit
-                  ? decimalFmt.format(value) + unit
-                  : percentFmt.format(value);
-          return `<td>${text}</td>`;
-        })
-        .join("");
-      return `<tr><th scope="row">${title}</th>${cells}</tr>`;
-    })
+  const rowsHtml = EVOLUTION_FIELDS.map((field) => {
+    const rawValues = samples.map((v) => v.metrics[field.key]);
+    const numericValues = rawValues.filter((val): val is number => val !== null);
+    if (hideEmptyMetrics && numericValues.length === 0) return "";
+
+    const bestVal =
+      numericValues.length > 1
+        ? field.better === "higher"
+          ? Math.max(...numericValues)
+          : Math.min(...numericValues)
+        : null;
+
+    const cells = rawValues
+      .map((value) => {
+        if (value == null) return `<td>—</td>`;
+        const text =
+          field.unit === "USD"
+            ? formatUsd(value)
+            : field.unit
+              ? formatDecimal(value) + field.unit[locale]
+              : formatPercent(value);
+        const cls = bestVal !== null && value === bestVal ? ' class="is-best"' : "";
+        return `<td${cls}>${text}</td>`;
+      })
+      .join("");
+    return `<tr><th scope="row">${esc(field.label[locale])}</th>${cells}</tr>`;
+  })
+    .filter(Boolean)
     .join("");
 
   return boxSection(
-    "任务统计",
+    t("任务统计", "Evolution Metrics"),
     `<div class="summary">
-      <label>对比维度 <select id="dimension">${choices}</select></label>
-      <small>${samples.length === 1 ? "此维度暂无分组记录。" : ""}— 表示没有可用数据。同一任务可计入多个分组，比较时请留意样本数量与任务难度。</small>
+      <div class="evolution-controls">
+        <label>${t("对比维度", "Dimension")} <select id="dimension">${choices}</select></label>
+        <label class="toggle-check"><input type="checkbox" id="hide-empty-metrics" ${hideEmptyMetrics ? "checked" : ""}> ${t("隐藏全空指标", "Hide empty metrics")}</label>
+      </div>
+      <small>${samples.length === 1 ? t("此维度暂无分组记录。", "No groups in this dimension. ") : ""}${t("— 表示没有可用数据。同一任务可计入多个分组，绿色高亮为该行最优值。", "— indicates unavailable data. Green highlights show best value per row.")}</small>
     </div>
-    <div class="comparison" role="region" aria-label="各分组任务指标" tabindex="0">
-      <table aria-label="任务指标与分组对比">
-        <thead><tr><th scope="col">指标</th>${headings}</tr></thead>
-        <tbody>${body}</tbody>
+    <div class="comparison" role="region" aria-label="${t("各分组任务指标", "Group metrics")}" tabindex="0">
+      <table aria-label="${t("任务指标与分组对比", "Task metrics comparison")}">
+        <thead><tr><th scope="col">${t("指标", "Metric")}</th>${headings}</tr></thead>
+        <tbody>${rowsHtml || `<tr><td colspan="${samples.length + 1}">${t("没有可显示的指标", "No metrics to display")}</td></tr>`}</tbody>
       </table>
     </div>`,
     "tasks",
   );
 }
 
+export function renderAutonomy(data: DashboardData, filters: DashboardFilters): string {
+  const skillsList = [...new Set((data.skillVersions ?? []).map((s) => s.skillId))];
+  const skillOpts = [`<option value="">${t("全部技能", "All Skills")}</option>`]
+    .concat(skillsList.map((s) => `<option value="${esc(s)}" ${filters.skill === s ? "selected" : ""}>${esc(s)}</option>`))
+    .join("");
+  const timeOpts = (
+    [
+      ["all", t("全部时间", "All Time")],
+      ["24h", t("最近 24 小时", "Last 24h")],
+      ["7d", t("最近 7 天", "Last 7d")],
+      ["30d", t("最近 30 天", "Last 30d")],
+    ] as const
+  )
+    .map(([v, l]) => `<option value="${v}" ${filters.timeRange === v ? "selected" : ""}>${l}</option>`)
+    .join("");
+
+  const canControl = Boolean(data.runtime?.controlEnabled);
+  const controlBar = `<div class="box summary">
+    <div class="evolution-controls">
+      <label>${t("时间范围", "Time Window")} <select id="filter-time">${timeOpts}</select></label>
+      <label>${t("技能筛选", "Skill Filter")} <select id="filter-skill">${skillOpts}</select></label>
+      <button type="button" class="ctrl-btn" data-control="pause" ${canControl ? "" : "disabled"}>${t("暂停运行", "Pause")}</button>
+      <button type="button" class="ctrl-btn" data-control="resume" ${canControl ? "" : "disabled"}>${t("恢复运行", "Resume")}</button>
+      <button type="button" class="ctrl-btn" data-export="json">${t("导出报告", "Export JSON")}</button>
+    </div>
+    <small>${canControl ? t("运行控制已授权 (--allow-control)", "Runtime control enabled (--allow-control)") : t("当前为只读视图模式；启动时加 --allow-control 可启用暂停/恢复与回滚操作。", "Read-only mode; launch with --allow-control to enable pause/resume/rollback actions.")}</small>
+  </div>`;
+
+  const goalsHtml =
+    (data.goals ?? [])
+      .map((g) => lineItem(`${g.targetType}: ${g.targetId}`, `${g.reason} · ${t("优先级", "Priority")} ${g.priority}`, statusTag(g.status)))
+      .join("") || emptyState(t("尚无自动生成的进化目标", "No evolution goals discovered yet"), "devloop-skills research run");
+
+  const expsHtml =
+    (data.experiments ?? [])
+      .map((e) =>
+        lineItem(
+          `${e.kind}: ${e.targetId}`,
+          `${time(e.createdAt)} · Dev ${e.devDelta ?? "—"} · Holdout ${e.holdoutDelta ?? "—"}`,
+          statusTag(e.decision),
+        ),
+      )
+      .join("") || emptyState(t("尚无隔离对照实验记录", "No isolated experiments recorded yet"));
+
+  const canariesHtml =
+    (data.canaries ?? [])
+      .map((c) => {
+        const rbBtn = canControl && c.versionId && ["active", "expanding"].includes(c.status)
+          ? `<button type="button" class="ctrl-btn" data-rollback-version="${esc(c.versionId)}">${t("回滚", "Rollback")}</button>`
+          : "";
+        return lineItem(
+          `${c.objectType}: ${c.targetId} (${c.rolloutPercent}%)`,
+          `${t("实验组", "Treatment")}: ${c.treatmentSuccesses}/${c.treatmentSamples} · ${t("对照组", "Control")}: ${c.controlSuccesses}/${c.controlSamples}${c.reason ? ` · ${c.reason}` : ""}`,
+          `${rbBtn} ${statusTag(c.status)}`,
+        );
+      })
+      .join("") || emptyState(t("当前无 Canary 观察任务", "No active or recent canaries"));
+
+  const skillVersionsHtml =
+    (data.skillVersions ?? [])
+      .map((sv) =>
+        lineItem(
+          `${sv.skillId} [${sv.strategy}]`,
+          `${sv.diffSummary} · ${sv.reason}`,
+          statusTag(sv.state),
+        ),
+      )
+      .join("") || emptyState(t("暂无 Skill 候选版本差异记录", "No skill version history yet"));
+
+  const rollbacksHtml =
+    (data.rollbacks ?? [])
+      .map((rb) =>
+        lineItem(
+          `${rb.objectType}: ${rb.targetId}`,
+          `${time(rb.createdAt)} · ${rb.reason}`,
+          labelTag(rb.verified ? t("已校验恢复", "Verified") : t("待校验", "Unverified"), rb.verified ? "green" : "amber"),
+        ),
+      )
+      .join("") || emptyState(t("无自动回滚历史", "No rollbacks recorded"));
+
+  const lessonsHtml =
+    (data.lessons ?? [])
+      .map((l) => lineItem(l.text, `${l.kind} · ${t("置信度", "Conf")} ${formatPercent(l.confidence)}`, statusTag(l.state)))
+      .join("") || emptyState(t("尚无自动挖掘的经验候选", "No mined lessons yet"));
+
+  const regressionsHtml =
+    (data.regressions ?? [])
+      .map((r) => {
+        const verified = r.verifiedBrokenFails && r.verifiedFixedPasses;
+        return lineItem(
+          r.title,
+          `${r.split} · ${r.category}`,
+          labelTag(verified ? t("红绿已验证", "Red/Green Verified") : t("待验证", "Pending"), verified ? "green" : "amber"),
+        );
+      })
+      .join("") || emptyState(t("尚无自动生成的回归测试场景", "No auto-generated regression benchmarks yet"));
+
+  return `${controlBar}
+    <div class="split">
+      ${boxSection(t("进化目标", "Evolution Goals"), goalsHtml)}
+      ${boxSection(t("Canary 试运行观察", "Canary Observations"), canariesHtml)}
+    </div>
+    <div class="split">
+      ${boxSection(t("对照实验结果", "Experiment Comparisons"), expsHtml)}
+      ${boxSection(t("自动回滚历史", "Rollback History"), rollbacksHtml)}
+    </div>
+    ${boxSection(t("Skill 版本历史与差异", "Skill Versions & Diffs"), skillVersionsHtml)}
+    <div class="split">
+      ${boxSection(t("自动生成经验", "Mined Lessons"), lessonsHtml)}
+      ${boxSection(t("自动生成回归场景", "Regression Benchmarks"), regressionsHtml)}
+    </div>`;
+}
+
+export function renderLineage(data: DashboardData): string {
+  const gensHtml =
+    (data.generations ?? [])
+      .map((g) =>
+        lineItem(
+          `Gen ${g.generation} · ${g.targetModule} (${g.mutationType})`,
+          `${g.diffSummary} · Train ${g.trainScore ?? "—"} · Holdout ${g.holdoutScore ?? "—"} · ${g.selectionReason}`,
+          statusTag(g.decision),
+        ),
+      )
+      .join("") || emptyState(t("尚无递归元进化代际记录", "No meta-evolution generations yet"), "devloop-skills generations run");
+
+  const policiesHtml =
+    (data.policies ?? [])
+      .map((p) =>
+        lineItem(
+          `${t("策略演进", "Policy Update")} (${p.seenSamples} ${t("样本", "samples")})`,
+          `${time(p.createdAt)} · Train ${p.trainGain ?? "—"} · Holdout ${p.holdoutGain ?? "—"}`,
+          labelTag(p.accepted ? t("已采纳", "Accepted") : t("保留旧版", "Retained"), p.accepted ? "green" : ""),
+        ),
+      )
+      .join("") || emptyState(t("尚无元进化策略更新记录", "No meta-policy updates yet"));
+
+  const recoveriesHtml =
+    (data.recoveries ?? [])
+      .map((r) =>
+        lineItem(
+          `${t("故障恢复", "Recovery")} -> ${r.restoredVersionId ?? "stable"}`,
+          `${time(r.at)} · ${r.reason}`,
+          labelTag(r.verified ? t("已验证", "Verified") : t("未验证", "Unverified"), r.verified ? "green" : "amber"),
+        ),
+      )
+      .join("") || emptyState(t("尚无内核级故障恢复记录", "No recovery kernel events recorded"));
+
+  const selfAudits = (data.audits ?? []).filter((a) => a.actor.includes("self") || a.action.includes("self"));
+  const selfHtml =
+    selfAudits
+      .map((a) => lineItem(a.action, `${time(a.createdAt)} · ${a.reason}`, labelTag(a.allowed ? "OK" : "Blocked", a.allowed ? "green" : "red")))
+      .join("") || emptyState(t("尚无自我源码修改记录", "No self-modification records yet"), "devloop-skills self inspect");
+
+  return `${boxSection(t("递归进化代际谱系", "Recursive Generation Lineage"), gensHtml)}
+    <div class="split">
+      ${boxSection(t("元进化策略变化", "Meta-Policy Changes"), policiesHtml)}
+      ${boxSection(t("自身源码改进记录", "Self-Development Records"), selfHtml)}
+    </div>
+    ${boxSection(t("故障与内核恢复记录", "Fault & Recovery History"), recoveriesHtml)}`;
+}
+
+export function renderTelemetry(data: DashboardData, filters: DashboardFilters): string {
+  const hosts = data.hosts ?? [];
+  const hostFilterOpts = [`<option value="">${t("全部宿主", "All Hosts")}</option>`]
+    .concat(hosts.map((h) => `<option value="${esc(h.id)}" ${filters.host === h.id ? "selected" : ""}>${esc(h.displayName)}</option>`))
+    .join("");
+
+  const hostHtml =
+    hosts
+      .map((h) =>
+        lineItem(
+          `${h.displayName} (${h.id})`,
+          h.binaryVersion ?? (h.configured ? t("已配置", "Configured") : t("未配置", "Not configured")),
+          statusTag(h.healthStatus),
+        ),
+      )
+      .join("") || emptyState(t("未探测到宿主状态", "No host probe data available"));
+
+  const b = data.budget;
+  const budgetHtml = b
+    ? `<div class="summary">
+        ${meterBar(t("每日调用次数", "Daily Calls"), b.dailySpentCalls + b.dailyReservedCalls, b.dailyMaxCalls)}
+        <small>${t("模型总调用", "Model Calls")}: ${count(b.modelCallTotal)} · ${t("总 Token", "Total Tokens")}: ${count(b.totalTokens)} · ${t("累计费用", "Spent USD")}: ${formatUsd(b.dailySpentUsd)}</small>
+        ${b.byCertainty.map((c) => lineItem(`${t("费用可信度", "Certainty")}: ${c.certainty}`, `${c.records} ${t("条", "records")} · ${c.calls} ${t("次", "calls")}`, c.usd === null ? labelTag("unknown") : labelTag(formatUsd(c.usd), "blue"))).join("")}
+      </div>`
+    : emptyState(t("预算数据不可用", "Budget telemetry unavailable"));
+
+  const auditsHtml = searchable(
+    data.audits ?? [],
+    (a) =>
+      lineItem(
+        `${a.actor} · ${a.action}`,
+        `${time(a.createdAt)} · ${a.target} · ${a.reason}`,
+        labelTag(a.allowed ? t("允许", "Allowed") : t("拦截", "Denied"), a.allowed ? "green" : "red"),
+      ),
+    (a) => `${a.actor} ${a.action} ${a.target} ${a.reason}`,
+    t("搜索审计角色、动作或原因", "Search audit actor, action or reason"),
+    emptyState(t("尚无审计日志", "No audit records yet")),
+  );
+
+  return `<div class="box summary">
+      <div class="evolution-controls">
+        <label>${t("宿主筛选", "Host Filter")} <select id="filter-host">${hostFilterOpts}</select></label>
+        <button type="button" class="ctrl-btn" data-export="json">${t("导出完整 JSON", "Export Full JSON")}</button>
+      </div>
+    </div>
+    <div class="split">
+      ${boxSection(t("宿主健康状态", "Host Health Status"), hostHtml)}
+      ${boxSection(t("模型调用与预算状态", "Model Calls & Budget"), budgetHtml)}
+    </div>
+    ${boxSection(t("运行审计日志", "Runtime Audit Log"), auditsHtml)}`;
+}
+
 export function renderHealth(data: DashboardData): string {
   const h = data.health;
   if (!h) {
     return boxSection(
-      "工程质量",
-      emptyState("尚无工程健康报告", "devloop-skills audit --deep --record"),
+      t("工程质量", "Engineering Health"),
+      emptyState(t("尚无工程健康报告", "No health report recorded yet"), "devloop-skills audit --deep --record"),
     );
   }
 
   return `${metricsGrid([
-    ["错误", h.errors, "health"],
-    ["警告", h.warnings, "health"],
-    ["历史报告", h.history.length, "health"],
+    [t("错误", "Errors"), h.errors, "health"],
+    [t("警告", "Warnings"), h.warnings, "health"],
+    [t("历史报告", "History"), h.history.length, "health"],
   ])}
     ${boxSection(
-      "检查结果",
+      t("检查结果", "Findings"),
       searchable(
         h.findings,
         (f) =>
@@ -411,50 +696,60 @@ export function renderHealth(data: DashboardData): string {
             f.message,
             labelTag(f.rule, f.severity === "error" ? "red" : "amber"),
           ),
-        "搜索文件、规则或问题",
-        emptyState("报告没有列出问题"),
+        (f) => `${f.path} ${f.rule} ${f.severity} ${f.message}`,
+        t("搜索文件、规则或问题", "Search file, rule, or message"),
+        emptyState(t("报告没有列出问题", "No findings reported")),
       ),
     )}
     ${boxSection(
-      "历史记录",
+      t("历史记录", "Audit History"),
       h.history
         .slice()
         .reverse()
         .map((item) =>
           lineItem(
             time(item.at),
-            `${item.errors ?? 0} 个错误　${item.warnings ?? 0} 个警告`,
+            `${item.errors ?? 0} ${t("个错误", "errors")}　${item.warnings ?? 0} ${t("个警告", "warnings")}`,
           ),
         )
-        .join("") || emptyState("暂无历史记录"),
+        .join("") || emptyState(t("暂无历史记录", "No history yet")),
     )}`;
 }
 
 export function renderChanges(data: DashboardData): string {
   return boxSection(
-    "工作区变更",
+    t("工作区变更", "Workspace Changes"),
     searchable(
       data.changes ?? [],
       renderChangeItem,
-      "搜索文件或 Git 状态",
-      emptyState(data.changes ? "未发现可显示的改动" : "工作区未连接 Git"),
+      (c) => `${c.path} ${c.status}`,
+      t("搜索文件或 Git 状态", "Search file path or Git status"),
+      emptyState(
+        data.changes
+          ? t("未发现可显示的改动", "No displayable changes")
+          : t("工作区未连接 Git", "Git repository not detected"),
+      ),
     ),
   );
 }
 
 export function renderMemory(data: DashboardData): string {
   return boxSection(
-    "项目记忆",
+    t("项目记忆", "Project Memory"),
     searchable(
       data.memory,
       (m) =>
         lineItem(
           m.text,
           m.sources.join(" · ") || m.id,
-          labelTag(m.stale ? "需复核" : m.kind, m.stale ? "amber" : ""),
+          labelTag(
+            m.stale ? t("需复核", "Stale") : m.kind,
+            m.stale ? "amber" : "",
+          ),
         ),
-      "搜索决策、约定或文件",
-      emptyState("尚无决策记录"),
+      (m) => `${m.text} ${m.kind} ${m.sources.join(" ")} ${m.id}`,
+      t("搜索决策、约定或文件", "Search decisions, conventions, or files"),
+      emptyState(t("尚无决策记录", "No decision notes yet")),
     ),
   );
 }

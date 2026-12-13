@@ -11,6 +11,7 @@ import { delegate, routing } from "./team.mjs";
 import { execution, limitsFor, observation } from "../dist/execution.js";
 import { workspace } from "../dist/execution-scope.js";
 import { buildContext } from "../dist/knowledge/index.js";
+import { emitLifecycleEvent, recordExecutionTelemetry } from "../dist/storage/sync-bridge.js";
 
 const help = `devloop-skills run "goal" --host codex|snow-cli|snow-app|antigravity [options] -- <check> [args...]
 devloop-skills run --resume --host <host> -- <check> [args...]
@@ -222,10 +223,24 @@ function dispatch(opts, launch) {
         ].join("\n");
         console.log(`[${member.host}/${member.role}] attempt ${current.attempts + 1}/${current.budget}`);
         const invocation = { ...opts, ...member, project: checkout.project, timeout: Math.min(opts.timeout, remaining) };
+        const tStarted = Date.now();
         const output = launch(invocation, prompt);
+        const tDur = Date.now() - tStarted;
         if (checkInputs(invocation) !== before) throw new Error("Check inputs changed during dispatch. Review the diff before resuming.");
         checkout.validate(member.readOnly);
-        return readReply(output, current.criteria.length, retry && !member.readOnly, member.host);
+        const parsed = readReply(output, current.criteria.length, retry && !member.readOnly, member.host);
+        recordExecutionTelemetry(opts.project, {
+          taskId: current.id,
+          host: member.host,
+          role: member.role,
+          model: opts.selectedModel ?? null,
+          readOnly: member.readOnly,
+          durationMs: tDur,
+          status: parsed.devloop,
+          recommendedSkills: skills.map((s) => s.id),
+          usedSkills: [],
+        });
+        return parsed;
       });
       const group = { plan, session, run, root: opts.project, id: current.id, attempt: current.attempts + 1 };
       response = delegate({ ...group, stage: "build" }).at(-1);
@@ -243,14 +258,40 @@ function dispatch(opts, launch) {
       checkout.close();
     }
     if (retry) task("retry", "--reason", response.cause);
+    emitLifecycleEvent(opts.project, {
+      type: "check.started",
+      taskId: current.id,
+      host: opts.host,
+      payload: { attempt: current.attempts + 1 },
+    });
     analyzeProject(opts.project);
     const outcome = task("check", "--gate", "run", "--timeout", String(Math.min(300, runtime.remaining())), "--", ...opts.check);
     current = outcome.task;
+    recordExecutionTelemetry(opts.project, {
+      taskId: current.id,
+      host: opts.host,
+      status: outcome.ok ? "completed" : "failed",
+      toolName: opts.check[0],
+      toolOk: outcome.ok,
+      exitCode: outcome.receipt.exitCode,
+    });
+    emitLifecycleEvent(opts.project, {
+      type: outcome.ok ? "check.passed" : "check.failed",
+      taskId: current.id,
+      host: opts.host,
+      payload: { exitCode: outcome.receipt.exitCode, gate: outcome.receipt.gate },
+    });
     console.log(`Check exit: ${outcome.receipt.exitCode}\n${outcome.receipt.output}`);
     if (!outcome.ok) continue;
 
     runtime.remaining();
     const result = task("complete", ...repeated("--evidence", response.evidence));
+    emitLifecycleEvent(opts.project, {
+      type: "task.completed",
+      taskId: current.id,
+      host: opts.host,
+      payload: { criteriaCount: response.evidence.length },
+    });
     console.log("Verified", current.id, ...response.evidence);
     return result;
   }

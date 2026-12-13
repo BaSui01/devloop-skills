@@ -1,9 +1,25 @@
 import { terms } from "../dist/knowledge/rank.js";
+import { readAllTasksFromSqlite } from "../dist/storage/sync-bridge.js";
 import { readData } from "./project-files.mjs";
 
 export function tasks(root) {
   const state = readData(root, ".agents/state/current-task.json", {});
-  return [...(state.history ?? []), ...(state.current ? [state.current] : [])];
+  const jsonRows = [...(state.history ?? []), ...(state.current ? [state.current] : [])];
+  let sqliteRows = [];
+  try {
+    sqliteRows = readAllTasksFromSqlite(root);
+  } catch (err) {
+    throw new Error(`Failed reading SQLite tasks: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  // Authoritative merge: SQLite records win over stale JSON mirrors; JSON-only fixtures supplement cleanly.
+  const byId = new Map();
+  for (const row of jsonRows) {
+    if (row?.id) byId.set(row.id, row);
+  }
+  for (const row of sqliteRows) {
+    if (row?.id) byId.set(row.id, row);
+  }
+  return [...byId.values()];
 }
 const ratio = (n,d) => d ? n/d : null;
 const sum = (rows, field) => rows.reduce((n,t)=>n+field(t),0);

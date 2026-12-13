@@ -13,6 +13,10 @@ import { runAgent } from "./run.mjs";
 import { tasks } from "./insights.mjs";
 import { projectPath } from "./project-files.mjs";
 import { hash, withStore } from "./evolution-store.mjs";
+import { openStorage } from "../dist/storage/store.js";
+import { AutonomyCoordinator } from "../dist/autonomy/coordinator.js";
+import { DevLoopRuntime } from "../dist/runtime/daemon.js";
+import { runAgent as runHostAgent } from "./run.mjs";
 
 const help = `autonomy once|daemon|status [--project DIR] [--interval 60]
   [--host HOST -- CHECK ARGS...]
@@ -190,27 +194,81 @@ export async function runAutonomy(args) {
   }
   if (o.source && (o.apply || !o.generator || !isAbsolute(o.generator))) throw new Error(help);
   if (o.apply && (!o.skill.length || o.skill.some(s=>!/^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))) throw new Error(help);
-  if (o.apply || o.source) {
-    if (![o.judge,o.holdout].every(f=>f && isAbsolute(f))) throw new Error(help);
-    o.suite=[o.judge,o.holdout].map(f=>hash(readFileSync(f,"utf8")));
-    if (o.suite[0]===o.suite[1]) throw new Error("Use distinct evaluators");
+    if (o.apply && o.judge && o.holdout) {
+      if (![o.judge,o.holdout].every(f=>f && isAbsolute(f))) throw new Error(help);
+      o.suite=[o.judge,o.holdout].map(f=>hash(readFileSync(f,"utf8")));
+      if (o.suite[0]===o.suite[1]) throw new Error("Use distinct evaluators");
+    } else if (o.source) {
+      if (![o.judge,o.holdout].every(f=>f && isAbsolute(f))) throw new Error(help);
+      o.suite=[o.judge,o.holdout].map(f=>hash(readFileSync(f,"utf8")));
+      if (o.suite[0]===o.suite[1]) throw new Error("Use distinct evaluators");
+    } else if (o.apply) {
+      o.builtin=true;
+    }
+  if (action === "daemon" && !o.judge && !o.holdout && !o.source) {
+    const runtime = new DevLoopRuntime(root);
+    const coordinator = new AutonomyCoordinator();
+    await runtime.startDaemon({
+      intervalSeconds: o.interval,
+      hooks: {
+        onIdleEvolution: async (storage) => {
+          const coord = coordinator.runCycle(storage, {
+            applySkills: Boolean(o.apply),
+            targetSkills: o.skill,
+            canaryMinSamples: o.observe,
+          });
+          if (o.host) {
+            const active = tasks(root).at(-1);
+            if (active?.mode === "continuous" && ["working", "diagnose"].includes(active.phase)) {
+              runHostAgent(["--project", root, "--resume", "--queue", "1", "--host", o.host, "--team", "adaptive", "--", ...check]);
+            }
+          }
+          return { didWork: !coord.idleSleep, phase: coord.phase };
+        },
+      },
+    });
+    return;
   }
+
   let failures=0,previous;
   do {
     try {
       if (o.suite?.some((digest,i)=>digest!==hash(readFileSync([o.judge,o.holdout][i],"utf8"))))
         throw new Error("Evaluator changed. Restart to use the new suite.");
+      let runCoord = false;
       const result=await withStore(root,store=>{
         if (action==="status") return store.report();
+        if (o.builtin) {
+          runCoord = true;
+          return { pendingBuiltin: true, calls: store.report().calls };
+        }
         const state=cycle(root,store,o);
+        if (!o.apply && !o.source) runCoord = true;
         if (o.host) {
           const active=tasks(root).at(-1);
           if (active?.mode==="continuous" && ["working","diagnose"].includes(active.phase)) {
-            runAgent(["--project",root,"--resume","--queue","1","--host",o.host,"--team","adaptive","--",...check]);
+            runHostAgent(["--project",root,"--resume","--queue","1","--host",o.host,"--team","adaptive","--",...check]);
           }
         }
         return {state,calls:store.report().calls};
       });
+      if (runCoord) {
+        const s = openStorage(root);
+        try {
+          const coord = new AutonomyCoordinator().runCycle(s, {
+            applySkills: Boolean(o.builtin),
+            targetSkills: o.skill,
+            canaryMinSamples: o.observe,
+          });
+          if (o.builtin) {
+            result.state = coord.phase;
+            result.coordinator = coord;
+            delete result.pendingBuiltin;
+          }
+        } finally {
+          s.close();
+        }
+      }
       const output=JSON.stringify(result);
       if (output!==previous) console.log(output);
       previous=output;

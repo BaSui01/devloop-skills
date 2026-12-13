@@ -5,6 +5,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { directoryRules, ignored } from "./context/sources.mjs";
+import { syncTaskStateToSqlite } from "../dist/storage/sync-bridge.js";
 
 const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 const SKIP = /^(?:\.git|\.svn|\.hg|\.next|\.nuxt|\.venv|__pycache__|node_modules|vendor|dist|coverage|build|target|out|\.cache|\.codex|\.snow|\.agents)$/i;
@@ -125,6 +126,7 @@ function save(project, dir, state) {
   };
   atomic(join(dir, "verification.json"), JSON.stringify(receipt, null, 2) + "\n");
   atomic(join(dir, "current-task.json"), text);
+  syncTaskStateToSqlite(project, state);
 }
 
 // The task document is authoritative. verification.json is a report, never input

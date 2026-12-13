@@ -20,15 +20,15 @@ DevLoop 从源码提取项目知识，给不同 Agent 提供相同的业务入�
 
 ## 快速开始
 
-在要开发的仓库根目录运行，要求 Node.js 18 或更新版本。
+在要开发的仓库根目录运行，要求 Node.js 22.13 或更新版本（内置 SQLite）。
 
 ```bash
 npx devloop-skills@latest init
-npx devloop-skills@latest design
+npx devloop-skills@latest status
 npx devloop-skills@latest verify
 ```
 
-`init` 默认安装到当前项目，写入适用于四端的技能、工作流、角色和项目知识。可传 `--target codex`、`--target snow-cli`、`--target snow-app` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。
+`init` 默认安装到当前项目，写入适用于四端的技能、工作流、角色、统一配置（`.agents/rules/devloop.config.json`）、统一 SQLite 存储（`.agents/state/devloop.sqlite`）与 `RecoveryKernel` 稳定基线。可传 `--target codex`、`--target snow-cli`、`--target snow-app` 或 `--target antigravity` 只安装一端。用 `--dry-run` 预览。已有手写指南会保留。详见 [WORKFLOW.md](WORKFLOW.md) 与 [v1.0.0 完整工程手册](docs/v1.0.0-manual.md)。
 
 打开新会话，让 Agent 按项目原有风格新增一个列表。它应先定位同模块正在使用的页面、组件、权限边界和失败处理，再实现并验证。完整流程及四端宿主的启用步骤见 [WORKFLOW.md](WORKFLOW.md)。
 
@@ -64,13 +64,16 @@ devloop-skills sync-rules --scope global --dry-run
 devloop-skills sync-rules --scope project --dry-run
 ```
 
-## 0.6.0 自主进化
+## v1.0.0 自主递归自我进化架构
 
-使用 `devloop-skills autonomy once` 挖掘本地任务，`autonomy daemon` 持续轮询，`autonomy status` 查看最近事件。这些命令需要支持 SQLite 的 Node 22.13+。技能自动提升需指定目标和两个评测器。详见[配置与限制](EVOLUTION.md)。
+DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`PolicyEngine`) 与独立恢复内核 (`RecoveryKernel` / `bin/supervisor.mjs`) 建立三大完整闭环：
 
-## 0.5.0 持续学习
+- **常驻运行时与守护服务**：支持 `status`、`health`、`start|stop|pause|resume`、`queue`、`events` 及跨平台 `daemon install|start|stop|status|logs|uninstall`（Linux systemd / macOS LaunchAgent / Windows 计划任务）。
+- **自动反馈、长期记忆与回归生成**：错误归一化与语义聚簇、15 类全生命周期记忆（去重合并、冲突检测、反例自动隔离）、错误/修复红绿可执行回归场景自动生成与防泄漏数据集划分。
+- **Skill 多策略进化、Canary 与跨项目迁移**：A–H 多策略候选生成、内置统计学 A/B 评测与独立保留集否决、原子多文件提升与安装副本同步校验、灰度退化自动回滚及失败模式黑名单、强脱敏跨项目知识迁移。
+- **递归元进化与框架自我开发**：`research run`、`self inspect|verify|improve`、`generations run` 支持真实多代源码编译执行 (`Gen 0 -> Gen 1 -> Gen 2 -> Gen 3`) 与隔离工作区自举验证，以及涵盖 13 个视图的[可视化控制台](docs/v1.0.0-manual.md)。
 
-用 `devloop-skills suite` 运行 100 个离线场景，打开仪表盘查看 16 项指标。[进化与验收指南](EVOLUTION.md) 介绍任务复盘、经验审核、跨宿主对比、技能评测和回滚。[业务规则与技术债](GOVERNANCE.md) 提供状态机和审计历史示例。
+详细说明见 [进化与验收指南](EVOLUTION.md)、[业务规则与技术债](GOVERNANCE.md) 及 [v1.0.0 中文完整手册](docs/v1.0.0-manual.md)。
 
 ## 0.4.2 工程工具
 
@@ -117,6 +120,8 @@ devloop-skills sync-rules --scope project --dry-run
 
 ## 技能
 
+每个技能在自己的目录内提供判断依据和案例。需要时再查阅[React 请求竞态](skills/react-typescript-engineering/references/data-and-rendering.md)、[参考页面选择](skills/design-system/references/screen-map.md)、[Web 平台能力选型](skills/modern-web-guidance/references/platform-decisions.md)、[浏览器测量](skills/ui-verification/references/browser-probes.md)和[运行时排查](skills/browser-devtools-debugging/references/runtime-triage.md)。指南内标明了本次参考的社区资料，单独安装技能后也能离线使用。
+
 | 技能 | 职责 | 输出 |
 | --- | --- | --- |
 | [project-understanding](skills/project-understanding/SKILL.md) | 项目理解 | 入口、调用链和模块关系 |
@@ -150,8 +155,8 @@ devloop-skills sync-rules --scope project --dry-run
 | [`technical-debt`](skills/technical-debt/SKILL.md) | 技术债分析和治理排序 | 按变更频率、缺陷与成本排优先级 |
 | [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | 维护文档与示例 | 验证命令、链接与版本差异 |
 | [`retro`](skills/retro/SKILL.md) | 「复盘」「有什么可改进」 | 环境改进建议，最严重的排在前面 |
-| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | 开发或审查 Web UI、HTML、CSS 或浏览器 API | Baseline 现代 Web 标准、原生语义化、无障碍与零过时 Hack |
-| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19、TypeScript、Vite 或 pnpm 单仓开发 | 严格类型边界、消除请求瀑布、Bundle 拆分与组件组合 |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | 开发或审查 Web UI、HTML、CSS 或浏览器 API | 原生控件、无障碍检查与浏览器兼容方案 |
+| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 与 TypeScript 的数据、组件和构建优化 | 类型边界、请求依赖、状态归属与渲染开销验证 |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配四端原生子代理） |

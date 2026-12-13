@@ -1,5 +1,7 @@
 # Working across agents
 
+> v1.0.0 adds unified SQLite state (`.agents/state/devloop.sqlite`), persistent priority queues, cross-platform daemon services, and the `RecoveryKernel`. See [docs/v1.0.0-manual.en.md](docs/v1.0.0-manual.en.md) for the complete reference.
+
 DevLoop shares project knowledge and task state across Codex, Snow App and Antigravity. The host provides model access, editing tools, user interaction and browser tools. The CLI manages local files and explicit checks. Install the package or run these examples via `npx devloop-skills@latest` in place of `devloop-skills`.
 
 ## Set up a project
