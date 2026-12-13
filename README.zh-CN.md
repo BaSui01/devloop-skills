@@ -2,12 +2,12 @@
 
 ![Snow App Skills](assets/banner.svg)
 
-**面向 [Snow App](https://github.com/MayDay-wpf/snow-app) 的小型、可组合 Agent 技能。**
+**面向 [Snow App](https://github.com/MayDay-wpf/snow-app)、Antigravity 与 Codex 三端原生支持的可组合 Agent 技能集。**
 
-[![validate](https://github.com/BaSui01/snow-app-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/snow-app-skills/actions/workflows/validate.yml)
+[![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-8-8b5cf6.svg)
-![Platform](https://img.shields.io/badge/platform-Snow%20App-0ea5e9.svg)
+![Skills](https://img.shields.io/badge/skills-12-8b5cf6.svg)
+![Platform](https://img.shields.io/badge/platform-Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
 [English](README.md) | **简体中文**
@@ -47,6 +47,10 @@
 | [`skill-install`](skills/skill-install/SKILL.md) | 技能链接，或安装/更新/卸载技能 | 核实来源、选择作用域、安装、回读结果 |
 | [`handoff`](skills/handoff/SKILL.md) | 会话结束，换 Agent 继续 | 压缩状态、决策与下一步 |
 | [`retro`](skills/retro/SKILL.md) | 「复盘」「有什么可改进」 | 环境改进建议，最严重的排在前面 |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | 开发或审查 Web UI、HTML、CSS 或浏览器 API | Baseline 现代 Web 标准、原生语义化、无障碍与零过时 Hack |
+| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19、TypeScript、Vite 或 pnpm 单仓开发 | 严格类型边界、消除请求瀑布、Bundle 拆分与组件组合 |
+| [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
+| [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
 
 ## 推荐组合
 
@@ -62,24 +66,52 @@
 
 ## 安装
 
+### 交互式引导 CLI（推荐 — Windows / macOS / Linux 通用）
+
+```bash
+# 发布到 npm 后一键启动引导安装
+npx devloop-skills@latest install
+
+# 或直接从 GitHub 运行（无需先发 npm）
+npx github:BaSui01/devloop-skills
+
+# 静默一键安装全部技能并注入开发/Debug 闭环规则
+npx devloop-skills@latest install --target all --scope global --with-rules --yes
+
+# 检查本机三端安装与规则状态
+npx devloop-skills@latest doctor
+```
+
 ### Snow App
 
 1. 打开 **Settings → Skills**。
 2. 选择从 GitHub 安装。
-3. 仓库填 `BaSui01/snow-app-skills`。
+3. 仓库填 `BaSui01/devloop-skills`。
 4. 子目录填 `skills` 可一次发现全部技能；只装单个时填 `skills/<技能名>`。
 5. 启用后刷新工具列表。
 
 安装记录会固定一个 commit SHA，更新需要重新安装。
 
-### 手动拷贝
+### 三端 × 三系统原生同步（Windows / macOS / Linux）
+
+原生支持 **Windows、macOS、Linux** 三大系统下的 **Snow App、Antigravity 与 Codex**：
 
 ```bash
-git clone https://github.com/BaSui01/snow-app-skills.git
-cp -r snow-app-skills/skills/plan-execute ~/.snow/skills/
+git clone https://github.com/BaSui01/devloop-skills.git
+cd devloop-skills
+
+# macOS / Linux 默认使用 symlink；Windows 默认使用无需管理员权限的 NTFS junction（受限时自动回退 copy）
+node scripts/sync-skills.mjs --target all --scope global --mode auto
 ```
 
-全局技能放在 `~/.snow/skills/<name>`；仅当前项目使用的技能放在 `<project>/.snow/skills/<name>`。
+```powershell
+# Windows PowerShell 原生入口
+.\scripts\sync-skills.ps1 -Target all -Scope global -Mode auto
+```
+
+- **Windows**：`%USERPROFILE%\.snow\skills`、`%USERPROFILE%\.gemini\config\skills`、`%USERPROFILE%\.codex\skills`（默认 `junction`，无需管理员权限或开发者模式）。
+- **macOS / Linux**：`~/.snow/skills`、`~/.gemini/config/skills`、`~/.codex/skills`（默认 `symlink`，支持 `SNOW_HOME`、`GEMINI_CONFIG_DIR`、`CODEX_HOME` 环境变量覆盖）。
+- **项目级安装**：传入 `--scope project` 同步至 `<project>/.snow/skills/<name>` 与 `<project>/.agents/skills/<name>`。每个技能均内置 Codex 原生 `agents/openai.yaml`，仓库根目录提供 Antigravity `plugin.json`。
 
 ## 兼容性
 
@@ -120,7 +152,7 @@ node scripts/validate-skills.mjs
 ## 仓库结构
 
 ```text
-snow-app-skills/
+devloop-skills/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
 │   ├── PULL_REQUEST_TEMPLATE.md

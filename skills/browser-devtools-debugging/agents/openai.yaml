@@ -1,0 +1,6 @@
+interface:
+  display_name: "Browser & React DevTools Debugging"
+  short_description: "Use when debugging live web applications, React component trees, console/network failures, authentication cookies, LCP performance, or me..."
+  default_prompt: "Use the $browser-devtools-debugging skill for this task."
+policy:
+  allow_implicit_invocation: true

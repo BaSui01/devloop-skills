@@ -1,0 +1,23 @@
+{
+  "name": "devloop-skills",
+  "displayName": "DevLoop Skills",
+  "version": "0.2.0",
+  "description": "Cross-agent engineering, modern web, browser debugging, and workflow skills with native support for Snow App, Antigravity, and Codex.",
+  "author": {
+    "name": "BaSui01"
+  },
+  "repository": "https://github.com/BaSui01/devloop-skills",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "snow-app",
+    "antigravity",
+    "codex",
+    "react",
+    "typescript",
+    "modern-web",
+    "chrome-devtools",
+    "go",
+    "java"
+  ]
+}

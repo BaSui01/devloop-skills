@@ -1,0 +1,6 @@
+interface:
+  display_name: "UI Verification"
+  short_description: "Use when a rendered interface looks wrong or must be proven correct: misalignment, overflow, spacing, color, typography, responsive break..."
+  default_prompt: "Use the $ui-verification skill for this task."
+policy:
+  allow_implicit_invocation: true

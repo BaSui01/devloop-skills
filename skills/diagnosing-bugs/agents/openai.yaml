@@ -1,0 +1,6 @@
+interface:
+  display_name: "Diagnosing Bugs"
+  short_description: "Use when something is broken or slower than before: error, exception, stack trace, HTTP 4xx/5xx, blank page or white screen, crash, hang,..."
+  default_prompt: "Use the $diagnosing-bugs skill for this task."
+policy:
+  allow_implicit_invocation: true

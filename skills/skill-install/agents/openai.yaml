@@ -1,0 +1,6 @@
+interface:
+  display_name: "Skill Install"
+  short_description: "Use only when a Skill is the target: the user gives a Skill repository link or asks to install, update, inspect or uninstall a Skill. Ver..."
+  default_prompt: "Use the $skill-install skill for this task."
+policy:
+  allow_implicit_invocation: true

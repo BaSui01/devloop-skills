@@ -2,12 +2,12 @@
 
 ![Snow App Skills](assets/banner.svg)
 
-**Small, composable agent skills for [Snow App](https://github.com/MayDay-wpf/snow-app).**
+**Small, composable agent skills with native support for [Snow App](https://github.com/MayDay-wpf/snow-app), Antigravity, and Codex.**
 
-[![validate](https://github.com/BaSui01/snow-app-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/snow-app-skills/actions/workflows/validate.yml)
+[![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-8-8b5cf6.svg)
-![Platform](https://img.shields.io/badge/platform-Snow%20App-0ea5e9.svg)
+![Skills](https://img.shields.io/badge/skills-12-8b5cf6.svg)
+![Platform](https://img.shields.io/badge/platform-Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
 **English** | [简体中文](README.zh-CN.md)
@@ -47,6 +47,10 @@ See [WORKFLOW.md](WORKFLOW.md) for three end-to-end recipes and the exact prompt
 | [`skill-install`](skills/skill-install/SKILL.md) | A Skill link, or install/update/uninstall a Skill | Source verification, scope decision, install, read-back |
 | [`handoff`](skills/handoff/SKILL.md) | Session ending, another agent continues | Compact state, decisions and next step |
 | [`retro`](skills/retro/SKILL.md) | "retro", "what should we improve" | Environment improvements, most severe first |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | Building or reviewing web UI, HTML, CSS, or browser APIs | Baseline Web Platform standards, native semantics, accessibility, zero legacy hacks |
+| [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 19, TypeScript, Vite, or pnpm monorepo work | Strict type safety, zero request waterfalls, bundle splitting, clean composition |
+| [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | Live browser, React DevTools, LCP, or memory debugging | Console/Network triage, React tree inspection, performance traces via DevTools MCP or Playwright |
+| [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go or Java (Spring Boot) backend development | Clean module boundaries, transactions, idempotency, error handling, test gates |
 
 ## Recommended sets
 
@@ -62,24 +66,52 @@ Do not install all eight by default; the descriptions compete in the skill list.
 
 ## Install
 
+### Interactive CLI (Recommended — Windows / macOS / Linux)
+
+```bash
+# Once published to npm
+npx devloop-skills@latest install
+
+# Or run directly from GitHub
+npx github:BaSui01/devloop-skills
+
+# Non-interactive full install + closed-loop workflow rules
+npx devloop-skills@latest install --target all --scope global --with-rules --yes
+
+# Inspect local installation & rules
+npx devloop-skills@latest doctor
+```
+
 ### Snow App
 
 1. Open **Settings → Skills**.
 2. Choose to install from GitHub.
-3. Repository: `BaSui01/snow-app-skills`
+3. Repository: `BaSui01/devloop-skills`
 4. Subdirectory: `skills` discovers every skill in one install; use `skills/<skill-name>` to install a single one.
 5. Enable it, then refresh the tool list.
 
 The install record pins a commit SHA. Reinstall to pick up updates.
 
-### Manual
+### Multi-Agent & Cross-OS Sync (Windows / macOS / Linux)
+
+Supports **Snow App**, **Antigravity**, and **Codex** natively on **Windows, macOS, and Linux**:
 
 ```bash
-git clone https://github.com/BaSui01/snow-app-skills.git
-cp -r snow-app-skills/skills/plan-execute ~/.snow/skills/
+git clone https://github.com/BaSui01/devloop-skills.git
+cd devloop-skills
+
+# macOS / Linux (symlink) or Windows (NTFS junction, no admin required; falls back to copy if restricted)
+node scripts/sync-skills.mjs --target all --scope global --mode auto
 ```
 
-Global skills live in `~/.snow/skills/<name>`; project-only skills live in `<project>/.snow/skills/<name>`.
+```powershell
+# Windows PowerShell native launcher
+.\scripts\sync-skills.ps1 -Target all -Scope global -Mode auto
+```
+
+- **Windows**: `%USERPROFILE%\.snow\skills`, `%USERPROFILE%\.gemini\config\skills`, `%USERPROFILE%\.codex\skills` (uses NTFS `junction` by default so no Administrator or Developer Mode is required).
+- **macOS / Linux**: `~/.snow/skills`, `~/.gemini/config/skills`, `~/.codex/skills` (uses `symlink` by default; respects `SNOW_HOME`, `GEMINI_CONFIG_DIR`, `CODEX_HOME`).
+- **Project scope**: `--scope project` installs to `<project>/.snow/skills/<name>` and `<project>/.agents/skills/<name>`. Each skill includes `agents/openai.yaml` for native Codex metadata and `plugin.json` at the repo root for Antigravity.
 
 ## Compatibility
 
@@ -120,7 +152,7 @@ Releases follow Semantic Versioning. Tags mark installable states; Snow App's Gi
 ## Repository layout
 
 ```text
-snow-app-skills/
+devloop-skills/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
 │   ├── PULL_REQUEST_TEMPLATE.md

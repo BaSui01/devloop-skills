@@ -99,6 +99,20 @@ Stop if step 1 ends with unresolved decisions: do not start step 3. Skip step 2 
 
 Stop if the root cause is still a hypothesis: do not apply a fix to see whether it helps. The state file and the write guard enforce this, not the prompt.
 
+## Full-Stack & Browser Closed Loops (12-Skill Matrix)
+
+With the 4 engineering & browser skills (`modern-web-guidance`, `react-typescript-engineering`, `browser-devtools-debugging`, `backend-engineering`), every development and debug cycle closes across **process** and **domain quality**:
+
+| Loop | Stage | Workflow Skill | Domain / Verification Skill | Exit Gate |
+| --- | --- | --- | --- | --- |
+| **Feature Dev** | 1. Align | `grilling` (+ `decision-notes`) | — | Design tree settled, no open branches |
+| **Feature Dev** | 2. Plan & Build | `plan-execute` | `backend-engineering` (Go/Java), `react-typescript-engineering` + `modern-web-guidance` (Web/React) | Per-batch build, `vet`/lint, `tsc -b`, `vite build` |
+| **Feature Dev** | 3. Live Verify | — | `ui-verification` + `browser-devtools-debugging` | Clean console/network, measured layout & screenshots |
+| **Feature Dev** | 4. Close | `handoff` | — | State, changed files, next step |
+| **Debug** | 1. Reproduce & Evidence | `diagnosing-bugs` | `browser-devtools-debugging` (Console/Network/React/LCP/Heap) or `ui-verification` (geometry) | Root cause confirmed with runtime evidence |
+| **Debug** | 2. Minimal Fix | `plan-execute` | `backend-engineering` / `react-typescript-engineering` / `modern-web-guidance` | Smallest fix in owning layer |
+| **Debug** | 3. Re-verify & Learn | `diagnosing-bugs` | Same repro path + `ui-verification` / `browser-devtools-debugging` | Same path passes; `retro` / `decision-notes` if systemic |
+
 ## Recipe 3: Refactor with decisions
 
 | Step | Skill | Trigger / manual prompt | Artifact |

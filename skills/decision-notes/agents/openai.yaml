@@ -1,0 +1,6 @@
+interface:
+  display_name: "Decision Notes"
+  short_description: "Use when a non-trivial change must keep its why (behavior, architecture, cross-file contracts, process or tooling, testing strategy, on-d..."
+  default_prompt: "Use the $decision-notes skill for this task."
+policy:
+  allow_implicit_invocation: true
