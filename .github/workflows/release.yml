@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,28 +33,61 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: "https://registry.npmjs.org"
-      - name: Check release version
-        run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
-      - name: Check npm publishing configuration
+      - name: Resolve release tag & verify version
+        id: release
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          TAG_NAME="v${PKG_VERSION}"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_NAME}" != "${TAG_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${PKG_VERSION}." >&2
+            exit 1
+          fi
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+        run: |
+          node -e '
+            const { execSync } = require("child_process");
+            const v = execSync("npm --version", { encoding: "utf8" }).trim().split(".").map(Number);
+            const ok = v[0] > 11 || (v[0] === 11 && (v[1] > 5 || (v[1] === 5 && v[2] >= 1)));
+            if (!ok) process.exit(1);
+          ' || npm install -g npm@latest
+      - name: Check npm publishing mode
         id: config
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN_VALUE: ${{ secrets.NPM_TOKEN }}
+          TRUSTED_PUBLISHING_VAR: ${{ vars.NPM_TRUSTED_PUBLISHING }}
         run: |
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$NPM_TOKEN_VALUE" ]; then
+            echo "mode=token" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REPOSITORY}" = "BaSui01/devloop-skills" ] || [ "${TRUSTED_PUBLISHING_VAR}" = "true" ]; then
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
           else
-            echo "No repository npm token configured. Publish the attached package from a maintainer account."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "Skipping npm publish: configure npm Trusted Publishing (OIDC) or NPM_TOKEN secret."
           fi
       - run: npm ci --ignore-scripts
       - name: Build release tarball
         run: npm pack
-      - name: Publish to npm
-        if: steps.config.outputs.publish == 'true'
-        run: npm publish devloop-skills-*.tgz --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Create GitHub Release
+      - name: Create GitHub Release (if missing)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" devloop-skills-*.tgz --verify-tag --generate-notes
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "GitHub Release ${RELEASE_TAG} already exists; skipping creation."
+          else
+            gh release create "${RELEASE_TAG}" devloop-skills-*.tgz --verify-tag --generate-notes
+          fi
+      - name: Publish to npm via OIDC Trusted Publishing
+        if: steps.config.outputs.mode == 'oidc'
+        run: npm publish devloop-skills-*.tgz --access public
+      - name: Publish to npm via NPM_TOKEN
+        if: steps.config.outputs.mode == 'token'
+        env:
+          NPM_TOKEN_VALUE: ${{ secrets.NPM_TOKEN }}
+        run: |
+          NPMRC_TMP="${RUNNER_TEMP}/.npmrc-publish"
+          trap 'rm -f "${NPMRC_TMP}"' EXIT
+          printf '//registry.npmjs.org/:_authToken=%s\n' "${NPM_TOKEN_VALUE}" > "${NPMRC_TMP}"
+          chmod 600 "${NPMRC_TMP}"
+          NPM_CONFIG_USERCONFIG="${NPMRC_TMP}" npm publish devloop-skills-*.tgz --provenance --access public
