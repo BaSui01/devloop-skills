@@ -1,10 +1,10 @@
 {
   "name": "devloop-skills",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Cross-agent engineering, modern web, browser debugging, and closed-loop workflow skills with native support for Snow App, Antigravity, and Codex across Windows, macOS, and Linux.",
   "type": "module",
   "bin": {
-    "devloop-skills": "./bin/cli.mjs"
+    "devloop-skills": "bin/cli.mjs"
   },
   "files": [
     "bin/",
