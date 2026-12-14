@@ -1,0 +1,7 @@
+interface:
+  display_name: "Node.js & TypeScript"
+  short_description: "Build safe ESM, SQLite, subprocess, and Zod TypeScript modules"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#3178C6"
+  default_prompt: "Use $nodejs-typescript-engineering to implement or review Node.js and TypeScript code."

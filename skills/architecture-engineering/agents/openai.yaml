@@ -1,4 +1,7 @@
 interface:
   display_name: "Architecture Engineering"
   short_description: "Verify module boundaries and migration sequencing"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#0EA5E9"
   default_prompt: "Use $architecture-engineering to verify module boundaries and migration sequencing."

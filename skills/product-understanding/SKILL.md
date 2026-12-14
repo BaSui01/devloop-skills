@@ -21,4 +21,6 @@ Once the intended scope is clear, turn it into testable scenarios. For a selecti
 
 Use a short scenario for one outcome. For several independent criteria, pass the confirmed decisions to `requirement-tracing`. Continue work that is independent of an unresolved choice.
 
+Read [the product understanding checklist](references/checklist.md) when framing ambiguous requests into actor/outcome/acceptance criteria.
+
 See [Spec-Driven Development](https://github.com/addyosmani/agent-skills/blob/main/skills/spec-driven-development/SKILL.md) for objectives, boundaries and concrete success criteria.

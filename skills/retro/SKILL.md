@@ -47,4 +47,6 @@ See [ECC Brownfield Retrospective](https://github.com/affaan-m/ecc/blob/main/ski
 
 Present candidates ordered by severity. For each: the symptom observed in this session, the proposed change, where it lives, and how to verify it helps.
 
-When implementation is authorized, update the rule, skill, hook or check, then verify the change with the same workflow that exposed the problem.
+When implementation is authorized, update the rule, skill, hook or check (using `skill-evolution` for skill defects, `decision-notes` for durable policy, `continuous-learning` for scoped lessons and `technical-debt` for deferred cleanup), then verify the change with the same workflow that exposed the problem.
+
+Read [the retrospective checklist](references/retro-checklist.md) when auditing session logs, hook failures, or repeated skill misrouting.

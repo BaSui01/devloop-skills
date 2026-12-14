@@ -21,4 +21,6 @@ For a CSV exporter, replay an empty list, a quoted multiline field, duplicate ti
 
 Stop moving callers on unexplained divergence. Restore routing for the affected slice and reduce the mismatch to a failing case. Remove the old path after finding no supported callers and verifying rollback requirements. Keep the adapter only if it still protects a meaningful boundary.
 
+Read [the refactoring checklist](references/checklist.md) before moving callers or splitting modules. Verify behavioral baselines with `testing-engineering` and escalate structural boundary changes to `architecture-engineering`.
+
 See [Martin Fowler on Branch by Abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html) for incremental replacement.

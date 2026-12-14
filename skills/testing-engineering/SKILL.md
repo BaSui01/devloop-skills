@@ -29,4 +29,6 @@ Run against the old behavior or a deliberate isolated counterexample. Confirm a 
 
 Run the targeted case, siblings and required repository checks. Keep first-run failures distinct from retries. Report command, observed outcome, skipped environments and residual risk. When the necessary environment is unavailable, state which narrower property the available test proves.
 
+Read [the testing checklist](references/checklist.md) when designing new regression suites, idempotency tests, or concurrency boundaries, and run [the test quality probe](scripts/check-test-quality.mjs) on test directories.
+
 Related practice — [Matt Pocock’s TDD skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/tdd/SKILL.md) on vertical slices and stable test boundaries.

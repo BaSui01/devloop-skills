@@ -1,6 +1,9 @@
 interface:
   display_name: "Skill Install"
   short_description: "Inspect, install and verify a requested skill"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
   default_prompt: "Use the $skill-install skill for this task."
 policy:
   allow_implicit_invocation: true

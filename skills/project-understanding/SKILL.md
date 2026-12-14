@@ -27,3 +27,5 @@ Community reference — [ECC Codebase Onboarding](https://github.com/affaan-m/ec
 If the index conflicts with current code, inspect the owner and use `context-management` for repair. Missing or partial scans are a reason to check source directly.
 
 Use devloop-skills context with the task goal and relevant --scope flags. Check the ranked suggestions against source. Use domain, trace and contracts for cross-layer links, including unmatched methods.
+
+Read [the project understanding checklist](references/checklist.md) when onboarding to an unfamiliar module.

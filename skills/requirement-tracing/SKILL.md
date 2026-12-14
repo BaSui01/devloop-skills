@@ -25,4 +25,6 @@ For a new tracked task, pass one `--accept` per outcome to `devloop-skills task 
 
 Inspect required files before attaching them with `devloop-skills task receipt <id> --evidence <path>`. Supply the completion observations in criterion order using repeated `--evidence` values. Recheck affected rows after the last edit and leave missing evidence explicit.
 
+Read [the requirement tracing checklist](references/checklist.md) before final sign-off. Route missing test proof to `testing-engineering` and unfinished handoffs to `handoff`.
+
 See [Spec-Driven Development](https://github.com/addyosmani/agent-skills/blob/main/skills/spec-driven-development/SKILL.md) for mapping objectives and constraints to verification.

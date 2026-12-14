@@ -41,3 +41,5 @@ Include all modified files, gate commands with real exit codes and all requested
 4. Check each returned diff and artifact against the assigned scope and acceptance list. A well-formed receipt cannot establish relevance. Continue the same agent for missing work or take it over explicitly. Integrate isolated changes before the parent runs the final combined checks.
 
 For independent writes, prepare an explicit JSON worker plan and preview `devloop-skills parallel --plan jobs.json --host codex --jobs 2 --dry-run`. Require disjoint paths and an integrated validation command. Each wave uses isolated sources and promotes only after verification. The CLI host snow-cli and the Snow App plugin are separate.
+
+Route parent integration/checks back to `plan-execute` / `autonomous-development` and context isolation to `context-management`.

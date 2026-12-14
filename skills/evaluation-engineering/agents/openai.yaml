@@ -1,4 +1,7 @@
 interface:
   display_name: "Evaluation Engineering"
   short_description: "Compare controlled trials and catch regressions"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#F59E0B"
   default_prompt: "Use $evaluation-engineering to compare controlled trials and catch regressions."

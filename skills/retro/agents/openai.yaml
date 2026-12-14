@@ -1,6 +1,9 @@
 interface:
   display_name: "Session Retro"
   short_description: "Prioritize process improvements from session evidence"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
   default_prompt: "Use $retro to trace avoidable rework, rank changes and propose a measurable follow-up."
 policy:
   allow_implicit_invocation: true

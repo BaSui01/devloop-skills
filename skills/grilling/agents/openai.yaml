@@ -1,6 +1,9 @@
 interface:
   display_name: "Design Grilling"
   short_description: "Resolve consequential product choices with evidence"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#0EA5E9"
   default_prompt: "Use the $grilling skill for this task."
 policy:
   allow_implicit_invocation: true

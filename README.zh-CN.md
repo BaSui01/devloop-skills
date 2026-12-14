@@ -6,7 +6,7 @@
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-36-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-38-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -166,6 +166,8 @@ DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`Pol
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配四端原生子代理） |
+| [`nodejs-typescript-engineering`](skills/nodejs-typescript-engineering/SKILL.md) | Node.js 与 TypeScript ESM、SQLite、子进程与 Zod 工程 | 显式 `.js` 导入、SQLite 原子事务、跨平台安全子进程与静态探针检查 |
+| [`git-pr-delivery`](skills/git-pr-delivery/SKILL.md) | 分支规范、提交审查、冲突处理、PR 就绪与 CI 失败排查 | 范围洁净的 diff、冲突/密钥探针检查、最后修改后全量门禁复验 |
 
 ## 安装
 

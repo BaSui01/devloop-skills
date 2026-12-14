@@ -1,6 +1,9 @@
 interface:
   display_name: "Autonomous Development"
   short_description: "Coordinate bounded implementation, recovery and verification"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#6366F1"
   default_prompt: "Use $autonomous-development to complete this authorized change and verify the result."
 policy:
   allow_implicit_invocation: true

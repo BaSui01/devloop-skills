@@ -17,6 +17,8 @@ For example, “always clear caches” is too broad. If two generated client bui
 
 Search `devloop-skills memory search <term>` for existing guidance and conflicts. For an authorized project learning task use `devloop-skills learn suggest "<condition and prevention>" --module <dir> --source <file>` with reviewed local paths. For a read-only review, return the candidate in the report. Keep credentials, private prompts and raw logs out of lessons.
 
-Retain project scope unless evidence supports a broader rule. Check the source still applies before promotion. Track future comparable outcomes, including counterexamples. Narrow, supersede or retire guidance when evidence changes. A one-time instruction applies to its original task unless the user makes it a lasting preference.
+Retain project scope unless evidence supports a broader rule. Check the source still applies before promotion. Track future comparable outcomes, including counterexamples. Narrow, supersede or retire guidance when evidence changes. A one-time instruction applies to its original task unless the user makes it a lasting preference. Record durable architecture or policy takeaways with `decision-notes`, and route workflow or skill-routing defects to `retro` and `skill-evolution`.
+
+Read [the extraction guide](references/extraction-guide.md) before promoting a candidate lesson into project memory or skill updates.
 
 See [ECC Continuous Learning v2](https://github.com/affaan-m/ecc/blob/main/skills/continuous-learning-v2/SKILL.md) for small, independently reviewable observations and project scope.

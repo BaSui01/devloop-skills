@@ -24,4 +24,6 @@ For each applicable case verify the handler or service that owns the decision. T
 
 Allowlist returned fields. Keep credentials, raw exports and private identifiers out of diagnostic output. Compare success and denial telemetry using synthetic markers. Report the rule, enforcement point and verified effects. If the authoritative policy is missing, describe the unresolved behavior and avoid inventing access grants.
 
+Read [the security checklist](references/checklist.md) when reviewing auth endpoints, tenant isolation, webhooks, or data exports, and run [the security hygiene probe](scripts/check-security-hygiene.mjs) on changed source directories.
+
 Related practice — [Addy Osmani’s security guidance](https://github.com/addyosmani/agent-skills/blob/main/skills/security-and-hardening/SKILL.md) on identifying assets and trust boundaries.

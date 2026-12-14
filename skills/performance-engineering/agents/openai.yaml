@@ -1,4 +1,7 @@
 interface:
   display_name: "Performance Engineering"
   short_description: "Measure latency and resource tradeoffs under load"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#EF4444"
   default_prompt: "Use $performance-engineering to measure latency and resource tradeoffs under load."

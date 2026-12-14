@@ -24,4 +24,6 @@ Record the package digest after building. Install that exact artifact in a clean
 
 Name the cohort, observation interval, comparator, thresholds and owner of the rollout decision. Separate prepared, packaged, published and observed states. Keep tags, publication and deployment within the requested scope. Recheck the artifact identity if any build input changes.
 
+Read [the release checklist](references/checklist.md) before tagging or publishing. Verify branch and commit hygiene with `git-pr-delivery`, coordinate release docs with `documentation-engineering`, and route post-release regressions to `diagnosing-bugs` / `retro`.
+
 See [Baoyu Release Skills](https://skills.sh/jimliu/baoyu-skills/release-skills) for version discovery, dry runs and multilingual changelogs.

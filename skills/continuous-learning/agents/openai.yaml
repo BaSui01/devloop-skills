@@ -1,4 +1,7 @@
 interface:
   display_name: "Continuous Learning"
   short_description: "Extract scoped lessons from verified task outcomes"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
   default_prompt: "Use $continuous-learning to extract scoped lessons from verified task outcomes."

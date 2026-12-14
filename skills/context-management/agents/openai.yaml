@@ -1,6 +1,9 @@
 interface:
   display_name: "Context Management"
   short_description: "Restore active tasks and refresh stale project knowledge"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#6366F1"
   default_prompt: "Use $context-management to resume a task and verify which project facts still hold."
 policy:
   allow_implicit_invocation: true

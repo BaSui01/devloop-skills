@@ -22,6 +22,8 @@ Capture a trace before changing one suspected bottleneck. If a fixed set of clie
 
 Alternate baseline and candidate after equal warm-up. Separate cold and warm runs. Keep errors, timeouts, retries and sample counts beside latency. Check result equivalence, including empty and restricted data. Use per-run distributions or merged histograms, never an average of p95 values as a global percentile.
 
-Example — if p95 drops from 400 to 250 ms while timeouts rise from 0 to 8%, check whether the slowest requests disappeared from the latency sample. Withhold the speedup claim until the missing work is accounted for. Report variation and the first saturated resource, or explain why the comparison is inconclusive. Add a repeatable regression check for a confirmed cause.
+Example — if p50/p95 drops from 400 to 250 ms while timeouts rise from 0 to 8%, check whether the slowest requests disappeared from the latency sample. Withhold the speedup claim until the missing work is accounted for. Report variation and the first saturated resource, or explain why the comparison is inconclusive. Add a repeatable regression check for a confirmed cause.
+
+Read [the performance checklist](references/checklist.md) before tuning hot paths. Route unexplained regressions to `diagnosing-bugs` and missing telemetry to `observability`.
 
 Related practice — [Performance Optimization](https://github.com/addyosmani/agent-skills/blob/main/skills/performance-optimization/SKILL.md) on measuring and isolating bottlenecks.

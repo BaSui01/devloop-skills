@@ -25,4 +25,6 @@ Introduce the compatible operation, keep one authoritative writer, migrate calle
 
 Record the chosen ownership, rejected alternative, allowed dependency direction and a check for violations. For a behavior-preserving move, use `refactoring` to plan the comparisons.
 
+Read [the architecture checklist](references/checklist.md) when evaluating cross-module migrations, dependency reversals, or shared invariants.
+
 See [Matt Pocock's software architecture skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md) for identifying shallow modules and areas that change together.

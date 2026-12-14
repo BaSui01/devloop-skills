@@ -136,6 +136,15 @@
       ]
     },
     {
+      "skill": "git-pr-delivery",
+      "request": "A rebase left conflict markers in one test file and CI failed on lint after my last commit. How should I clean up and ship this PR without losing work?",
+      "preferred": "Resolve conflict markers, re-run build and full checks after the last edit, and avoid force-resetting shared history",
+      "alternatives": [
+        "Run git reset --hard HEAD~1 and force-push the branch",
+        "Push the conflict fix immediately without re-running the test suite"
+      ]
+    },
+    {
       "skill": "grilling",
       "request": "Interview me about how shared drafts should work. Reader scope is unknown. Retention choices only matter for public links. What do you ask first?",
       "preferred": "Resolve who can read a draft before proposing link-only retention policy",
@@ -160,6 +169,15 @@
       "alternatives": [
         "A non-modal popover that leaves background interaction enabled",
         "A visual overlay with pointer interception only"
+      ]
+    },
+    {
+      "skill": "nodejs-typescript-engineering",
+      "request": "In a Node.js ESM TypeScript CLI using SQLite, a relative import fails at runtime and two workers overwrite each other's counters. How do you fix both?",
+      "preferred": "Use explicit .js relative import specifiers, wrap read-modify-write in BEGIN IMMEDIATE transactions, and run spawnSync without shell interpolation",
+      "alternatives": [
+        "Switch relative imports to .ts and execute shell strings with execSync",
+        "Read the counter first and sleep before writing the update"
       ]
     },
     {

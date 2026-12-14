@@ -1,4 +1,7 @@
 interface:
   display_name: "Security Engineering"
   short_description: "Verify authorization and sensitive data boundaries"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#EF4444"
   default_prompt: "Use $security-engineering to verify authorization and sensitive data boundaries."

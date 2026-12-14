@@ -1,4 +1,7 @@
 interface:
   display_name: "Technical Debt"
   short_description: "Rank maintenance work by measured risk and effort"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#EF4444"
   default_prompt: "Use $technical-debt to rank maintenance work by measured risk and effort."

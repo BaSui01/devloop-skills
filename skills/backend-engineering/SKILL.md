@@ -32,5 +32,6 @@ For a partial external success, identify the provider's lookup or idempotency co
 
 - **Go** — use [request lifetimes and storage boundaries](references/go-services.md) for cancellation, transaction handles, goroutines and typed errors.
 - **Spring Boot** — use [transaction and exception boundaries](references/spring-services.md) for proxies, rollback rules, flush timing and asynchronous work.
+- **Node.js / TypeScript** — delegate to `nodejs-typescript-engineering` for ESM boundaries, SQLite transactions, and subprocess safety.
 
 Exercise the real handler and storage adapter in isolation. Check accepted, invalid, wrong-tenant, repeated and interrupted operations where applicable. Verify actual response shape and persisted effects, including events on rejection. Redact sensitive fields. Report the controlling invariant, observed results and remaining unknowns for clients, SDKs and external services.

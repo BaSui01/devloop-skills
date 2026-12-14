@@ -28,3 +28,5 @@ Suppose the global guide recommends a shared HTTP client while several nearby fi
 See [ECC Coding Standards](https://github.com/affaan-m/ecc/blob/main/skills/coding-standards/SKILL.md) for explicit scope, naming and reuse considerations.
 
 Return the reference path and symbol, reused abstractions, any necessary deviation and the results of applicable checks. Capture a durable exception in the project's existing decision record when warranted.
+
+Read [the conventions checklist](references/checklist.md) before writing code in an existing module.

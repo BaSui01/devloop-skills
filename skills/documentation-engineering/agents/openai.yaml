@@ -1,4 +1,7 @@
 interface:
   display_name: "Documentation Engineering"
   short_description: "Check examples and reconcile docs with shipped behavior"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
   default_prompt: "Use $documentation-engineering to check examples and reconcile docs with shipped behavior."

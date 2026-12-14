@@ -23,4 +23,6 @@ Estimate avoidable cost per occurrence, frequency, implementation effort and con
 
 For each priority item name the owner, evidence, uncertainty, reversible first change and reassessment point. Compare repeat fixes per relevant change over a similar subsequent window. Defer low-confidence cleanup until another occurrence supplies evidence.
 
+Read [the technical debt checklist](references/checklist.md) when scoring cleanup candidates. Route approved cleanup batches to `refactoring` / `plan-execute` and record durable trade-offs with `decision-notes`.
+
 See [Anthropic Tech Debt](https://github.com/anthropics/knowledge-work-plugins/blob/main/engineering/skills/tech-debt/SKILL.md) for categories and prioritization criteria.

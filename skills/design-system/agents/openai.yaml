@@ -1,6 +1,9 @@
 interface:
   display_name: "Design System"
   short_description: "Reuse live components, design tokens and interaction states"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#10B981"
   default_prompt: "Use $design-system to select a maintained reference page and define visual checks."
 policy:
   allow_implicit_invocation: true

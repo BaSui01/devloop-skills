@@ -18,3 +18,5 @@ Identify the engine, version, migration runner and transaction mode. Inspect the
 Exercise the competing writes in an isolated database. Keep locks short and acquire shared resources in consistent order. On a retryable serialization failure, retry the whole transaction within a bound. Account for external effects before any replay.
 
 Report plans, invariant checks, compatibility window, observed lock time, rollback or forward-repair point and untested scale. Pause the rollout on broken invariants or breached operating limits.
+
+Route migration/query verification to `testing-engineering` and slow-query regressions to `performance-engineering` or `diagnosing-bugs`.

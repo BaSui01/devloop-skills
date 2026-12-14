@@ -19,4 +19,6 @@ An install guide can succeed inside a checkout because a local executable or a g
 
 Check links and anchors from the rendered page, including case, punctuation and locale-specific paths. Compare both language versions for defaults and scope. Report tested versions, examples exercised and any unavailable platforms. Label a future-only feature with its actual availability.
 
+Read [the documentation checklist](references/checklist.md) when updating release docs, runbooks, or cross-locale READMEs. Hand off release-note checks to `release-engineering` and record durable architecture decisions with `decision-notes`.
+
 See [Documentation and ADRs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md) for matching existing conventions and identifying drift.

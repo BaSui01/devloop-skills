@@ -1,4 +1,7 @@
 interface:
   display_name: "Refactoring"
   short_description: "Preserve behavior through incremental refactoring"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#10B981"
   default_prompt: "Use $refactoring to preserve behavior through incremental refactoring."

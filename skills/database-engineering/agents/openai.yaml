@@ -1,4 +1,7 @@
 interface:
   display_name: "Database Engineering"
   short_description: "Plan safe migrations and verify data invariants"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#10B981"
   default_prompt: "Use $database-engineering to plan safe migrations and verify data invariants."

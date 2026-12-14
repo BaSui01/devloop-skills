@@ -1,6 +1,9 @@
 interface:
   display_name: "Browser & React DevTools Debugging"
   short_description: "Trace browser requests, exceptions and slow interactions"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#F59E0B"
   default_prompt: "Use $browser-devtools-debugging to isolate the first failing browser event and replay the same flow."
 policy:
   allow_implicit_invocation: true

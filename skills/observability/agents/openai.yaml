@@ -1,4 +1,7 @@
 interface:
   display_name: "Observability"
   short_description: "Correlate service signals with execution paths"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#EF4444"
   default_prompt: "Use $observability to correlate service signals with execution paths."

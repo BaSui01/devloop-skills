@@ -20,3 +20,5 @@ Read [the paired grading example](references/paired-grading.md) for independent 
 Use `devloop-skills benchmark --json` for offline framework checks. A host run invokes the configured provider and needs an appropriate scope and budget. Name the cases actually exercised. Record timeouts as failures under the stated budget. Separate unavailable infrastructure and incomplete pairs.
 
 Report sample sizes, per-case changes, trial variation, critical failures and medians for comparable cost and timing observations. Reject a candidate with a critical regression even if the average improves. Archive the failing inputs and reproduction command.
+
+Route failing skill benchmarks to `skill-evolution` and session-level issues to `retro`.

@@ -1,6 +1,9 @@
 interface:
   display_name: "Project Understanding"
   short_description: "Trace project boundaries, entry points and checks"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#0EA5E9"
   default_prompt: "Use $project-understanding to trace the change through live entry points and tests."
 policy:
   allow_implicit_invocation: true

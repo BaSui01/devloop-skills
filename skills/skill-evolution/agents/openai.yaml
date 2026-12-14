@@ -1,4 +1,7 @@
 interface:
   display_name: "Skill Evolution"
   short_description: "Test focused skill changes against a baseline"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
   default_prompt: "Use $skill-evolution to test focused skill changes against a baseline."

@@ -6,7 +6,7 @@
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-36-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-38-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -148,6 +148,8 @@ Each skill keeps its decisions and examples in its own directory. Follow the lin
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | Live browser, React DevTools, LCP, or memory debugging | Console/Network triage, React tree inspection, performance traces via DevTools MCP or Playwright |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go or Java (Spring Boot) backend development | Clean module boundaries, transactions, idempotency, error handling, test gates |
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | Parallel multi-module research, disjoint batches, or diff review | Disjoint file ownership, self-contained briefs, evidence-gated acceptance across Snow CLI, Snow App, Antigravity, and Codex |
+| [`nodejs-typescript-engineering`](skills/nodejs-typescript-engineering/SKILL.md) | Node.js and TypeScript ESM, SQLite, subprocess, and Zod modules | Explicit ESM `.js` specifiers, `BEGIN IMMEDIATE` transactions, safe `spawnSync`, and static probe verification |
+| [`git-pr-delivery`](skills/git-pr-delivery/SKILL.md) | Branch hygiene, commits, conflicts, PR readiness, and CI triage | Scoped diffs, conflict/secret hygiene probe, post-edit gate verification, and safe forward/revert delivery |
 
 ## Install
 

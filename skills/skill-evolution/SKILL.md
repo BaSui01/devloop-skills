@@ -20,8 +20,8 @@ When using community material, compare the original procedure, its assumptions a
 
 ## Compare and promote
 
-Use [the trial examples](references/trials.md) for an activation test, a historical failure and a withheld variation. Run both versions against identical fixtures in separate workspaces. Inspect tool use, side effects and results. Keep selection accuracy separate from quality after activation. If a live host is unavailable, identify precisely which offline properties were verified.
+Use [the trial examples](references/trials.md) for an activation test, a historical failure and a withheld variation. Run both versions against identical fixtures in separate workspaces, using `evaluation-engineering` for repeatable grading. Inspect tool use, side effects and results. Keep selection accuracy separate from quality after activation. If a live host is unavailable, identify precisely which offline properties were verified.
 
-Report differences, regressions, cost and open cases. Promote only within scope, retain a rollback route and check the delivered metadata and resources. If results deteriorate, restore only managed changes and preserve user edits.
+Report differences, regressions, cost and open cases. Promote only within scope, retain a rollback route and check the delivered metadata and resources, then re-sync updated skills to hosts with `skill-install`. If results deteriorate, restore only managed changes and preserve user edits.
 
 See [Agent Skills authoring practice](https://agentskills.io/skill-creation/best-practices) for progressive disclosure and focused instructions.

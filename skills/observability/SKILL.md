@@ -25,4 +25,6 @@ Inject a recoverable failure in a fixture. For a job that fails once and succeed
 
 For each alert, name the user symptom, threshold and duration derived from a service objective or historical series, first diagnostic query and owner. Report any production observations still unavailable.
 
+Read [the observability checklist](references/checklist.md) when adding logs, metrics, or traces. Route live incident triage to `diagnosing-bugs` and latency bottlenecks to `performance-engineering`.
+
 See [Observability and Instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md) for signal selection and actionable alerts.

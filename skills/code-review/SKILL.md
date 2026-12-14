@@ -28,4 +28,6 @@ For each candidate, describe the smallest input, old result and new result. Insp
 
 Lead with findings ordered by impact and likelihood. Cite the smallest useful changed location, trigger, consequence and repair direction. For example, “On a timeout after commit the retry creates a second shipment because the operation key is generated inside the loop. Allocate it once per shipment and test a lost response.” Distinguish optional improvements. If no findings survive, say so and identify the tests or paths still missing.
 
+Read [the review checklist](references/checklist.md) when performing a multi-file, security-sensitive, or PR-level review. Route confirmed defects back to `plan-execute` / `diagnosing-bugs` and recurring patterns to `continuous-learning`.
+
 See [Addy Osmani’s review workflow](https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md) for review dimensions and severity.

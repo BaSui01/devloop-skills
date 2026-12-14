@@ -1,0 +1,7 @@
+interface:
+  display_name: "Git & PR Delivery"
+  short_description: "Verify branch scope, commit hygiene, conflicts, and CI readiness"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#F97316"
+  default_prompt: "Use $git-pr-delivery to audit diffs, resolve conflicts, and prepare a clean pull request."

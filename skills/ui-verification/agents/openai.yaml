@@ -1,6 +1,9 @@
 interface:
   display_name: "UI Verification"
   short_description: "Verify layout, focus and hit targets in a browser"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#F59E0B"
   default_prompt: "Use $ui-verification to reproduce the requested state, measure it and report evidence and gaps."
 policy:
   allow_implicit_invocation: true

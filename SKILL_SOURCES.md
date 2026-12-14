@@ -41,8 +41,10 @@ Written for DevLoop by BaSui01 under the repository's [MIT license](LICENSE). Th
 | [`diagnosing-bugs`](skills/diagnosing-bugs/SKILL.md) | [Matt Pocock — Diagnosing Bugs](https://github.com/mattpocock/skills/blob/main/skills/engineering/diagnosing-bugs/SKILL.md) |
 | [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | [Addy Osmani — Documentation and ADRs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md) |
 | [`evaluation-engineering`](skills/evaluation-engineering/SKILL.md) | [Agent Skills — Evaluating skills](https://agentskills.io/skill-creation/evaluating-skills) |
+| [`git-pr-delivery`](skills/git-pr-delivery/SKILL.md) | Original DevLoop delivery hygiene & CI recovery workflow |
 | [`grilling`](skills/grilling/SKILL.md) | [Matt Pocock — Grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) |
 | [`handoff`](skills/handoff/SKILL.md) | [Matt Pocock — Handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) |
+| [`nodejs-typescript-engineering`](skills/nodejs-typescript-engineering/SKILL.md) | Original DevLoop Node.js/TypeScript ESM, SQLite, and subprocess patterns |
 | [`observability`](skills/observability/SKILL.md) | [Addy Osmani — Observability and Instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md) |
 | [`performance-engineering`](skills/performance-engineering/SKILL.md) | [Addy Osmani — Performance Optimization](https://github.com/addyosmani/agent-skills/blob/main/skills/performance-optimization/SKILL.md) |
 | [`plan-execute`](skills/plan-execute/SKILL.md) | [Addy Osmani — Planning and Task Breakdown](https://github.com/addyosmani/agent-skills/blob/main/skills/planning-and-task-breakdown/SKILL.md), [Superpowers — Executing Plans](https://github.com/obra/superpowers/blob/main/skills/executing-plans/SKILL.md) |

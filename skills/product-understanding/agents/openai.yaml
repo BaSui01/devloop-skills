@@ -1,4 +1,7 @@
 interface:
   display_name: "Product Understanding"
   short_description: "Translate user journeys into acceptance scenarios"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#0EA5E9"
   default_prompt: "Use $product-understanding to translate user journeys into acceptance scenarios."

@@ -34,6 +34,8 @@ const forbidden = [
   [/\bAKIA[0-9A-Z]{16}\b/, "AWS key"],
 ];
 
+const skillTexts = new Map();
+
 for (const id of skillIds) {
   const file = join(skillsDir, id, "SKILL.md");
   let text;
@@ -43,6 +45,7 @@ for (const id of skillIds) {
     errors.push(`${id}: SKILL.md is missing`);
     continue;
   }
+  skillTexts.set(id, text);
 
   if (!text.startsWith("---\n")) {
     errors.push(`${id}: frontmatter must start on line 1`);
@@ -106,6 +109,47 @@ for (const id of skillIds) {
   for (const [pattern, label] of forbidden) {
     if (pattern.test(text)) {
       errors.push(`${id}: contains a ${label}`);
+    }
+  }
+}
+
+if (skillIds.length > 1) {
+  for (const targetId of skillIds) {
+    const pattern = new RegExp(`\`${targetId}\`|\\b${targetId}\\b`);
+    let hasInbound = false;
+    for (const [sourceId, sourceText] of skillTexts) {
+      if (sourceId !== targetId && pattern.test(sourceText)) {
+        hasInbound = true;
+        break;
+      }
+    }
+    if (!hasInbound) {
+      errors.push(`${targetId}: orphan skill (not referenced by any other skill in the workflow loop)`);
+    }
+  }
+
+  for (const [sourceId, sourceText] of skillTexts) {
+    if (upstream.has(sourceId)) continue;
+    let hasOutbound = false;
+    for (const targetId of skillIds) {
+      if (targetId !== sourceId && new RegExp(`\`${targetId}\`|\\b${targetId}\\b`).test(sourceText)) {
+        hasOutbound = true;
+        break;
+      }
+    }
+    if (!hasOutbound) {
+      errors.push(`${sourceId}: dead-end skill (no outbound reference back into the workflow loop)`);
+    }
+  }
+}
+
+for (const [id, text] of skillTexts) {
+  if (upstream.has(id)) continue;
+  const linkPattern = /\]\(((?:references|scripts|templates|assets)\/[^)#\s]+)(?:#[^)\s]*)?\)/g;
+  for (const match of text.matchAll(linkPattern)) {
+    const relPath = match[1];
+    if (!existsSync(join(skillsDir, id, relPath))) {
+      errors.push(`${id}: broken local link "${relPath}"`);
     }
   }
 }

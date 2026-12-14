@@ -22,4 +22,6 @@ For a rename from `total` to `totalCents`, verify units and rounding first. If o
 
 Update the authoritative definition and regenerate with pinned tools. Inspect unrelated diff noise. Report the failing pair, migration sequence, verification commands and removal condition. Mark any unavailable consumer as unverified.
 
+Read [the contract checklist](references/checklist.md) when planning expand-migrate-contract rollouts or verifying mixed-version compatibility, and use [the contract diff probe](scripts/check-contract-diff.mjs) to detect breaking changes between contract manifests. Route schema/compatibility tests to `testing-engineering` and regressions to `diagnosing-bugs`.
+
 Related practice — [ECC API Design](https://github.com/affaan-m/ecc/blob/main/skills/api-design/SKILL.md) on versioning, error responses and pagination.

@@ -1,6 +1,9 @@
 interface:
   display_name: "Project Conventions"
   short_description: "Match implementation patterns to the owning module"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#0EA5E9"
   default_prompt: "Use $project-conventions to choose the maintained implementation pattern and checks."
 policy:
   allow_implicit_invocation: true

@@ -73,3 +73,5 @@ Then `config-manage action=list scope=skills` and check the id, `path`, `locatio
 ## Output
 
 Source, verified facts, chosen scope and path, confirmation, read-back values, and any script or dependency the user should know about.
+
+Route post-install activation or routing defects to `skill-evolution` or `retro`.
