@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { loadConfig } from "../core/config.js";
 import {
   ensureDir,
@@ -95,10 +95,67 @@ const ALLOWED_TABLES = new Set([
   "job_leases",
   "dead_letter_jobs",
   "version_lineage",
+  "code_files",
+  "code_nodes",
+  "code_edges",
+  "unresolved_refs",
+  "object_members",
+  "name_segment_vocab",
+  "code_metadata",
 ]);
 
 export function resolveProjectDbPath(projectRoot: string): string {
   return join(realpathSync(projectRoot), ".agents", "state", "devloop.sqlite");
+}
+
+/**
+ * Open an existing project's SQLite database in strictly read-only mode
+ * without creating `.agents/` or running write migrations.
+ * Returns null if the database does not exist yet or is below v2 schema.
+ */
+export function openReadOnlyCodeDbIfReady(
+  projectDir: string,
+  options: { dbPath?: string } = {}
+): {
+  projectRoot: string;
+  dbPath: string;
+  db: SqliteDatabase;
+  close(): void;
+} | null {
+  const projectRoot = realpathSync(projectDir);
+  const dbPath = options.dbPath ? resolve(options.dbPath) : resolveProjectDbPath(projectRoot);
+  if (!existsSync(dbPath)) return null;
+  const db = openSqliteDatabase(dbPath, { readOnly: true });
+  try {
+    const row = db
+      .prepare("SELECT MAX(version) AS v FROM schema_migrations")
+      .get();
+    if (Number(row?.v ?? 0) < 2) {
+      db.close();
+      return null;
+    }
+    return {
+      projectRoot,
+      dbPath,
+      db,
+      close: () => {
+        try {
+          db.close();
+        } catch (err) {
+          if (err instanceof Error && err.message.includes("not open")) return;
+          throw err;
+        }
+      },
+    };
+  } catch (err) {
+    try {
+      db.close();
+    } catch (closeErr) {
+      void closeErr;
+    }
+    if (err instanceof Error && err.message.includes("no such table")) return null;
+    throw err;
+  }
 }
 
 export function resolveGlobalDbPath(devloopHome?: string): string {
@@ -115,20 +172,28 @@ export function openStorage(
     isGlobal?: boolean;
     devloopHome?: string;
     busyTimeoutMs?: number;
+    dbPath?: string;
   } = {}
 ): StorageHandle {
   const projectRoot = options.isGlobal
     ? resolveDevloopHome(options.devloopHome)
     : realpathSync(projectDir);
 
-  if (options.isGlobal) {
+  const dbPath = options.dbPath
+    ? resolve(options.dbPath)
+    : options.isGlobal
+      ? resolveGlobalDbPath(options.devloopHome)
+      : resolveProjectDbPath(projectRoot);
+
+  if (options.dbPath) {
+    mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 });
+  } else if (options.isGlobal) {
     ensureDir(join(projectRoot, "databases"), 0o700);
     ensureDir(join(projectRoot, ".agents", "state", "backups"), 0o700);
   } else {
     mkdirSync(join(projectRoot, ".agents", "state"), { recursive: true, mode: 0o700 });
   }
 
-  const dbPath = options.isGlobal ? resolveGlobalDbPath(options.devloopHome) : resolveProjectDbPath(projectRoot);
   const projectId = options.isGlobal ? "global" : projectIdentifier(projectRoot);
   const migration = initializeAndMigrateDatabase(projectRoot, dbPath, {
     importLegacy: options.importLegacy,

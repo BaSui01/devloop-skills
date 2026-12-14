@@ -1,4 +1,25 @@
-export const CURRENT_SCHEMA_VERSION = 1;
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const CURRENT_SCHEMA_VERSION = 2;
+
+const __storageDir = dirname(fileURLToPath(import.meta.url));
+
+export function loadCodeGraphSchemaSql(): string {
+  const candidates = [
+    join(__storageDir, "code-graph.sql"),
+    resolve(__storageDir, "../../src/storage/code-graph.sql"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return readFileSync(candidate, "utf8");
+    }
+  }
+  throw new Error("Missing code-graph.sql schema asset");
+}
+
+export const CODE_GRAPH_FTS_MARKER = "-- FTS5 Dual-Track Indexes + Triggers";
 
 export const SCHEMA_V1_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (

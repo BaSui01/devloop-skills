@@ -18,6 +18,13 @@ export interface SqliteDatabase {
   close(): void;
 }
 
+export function isFts5Available(db: SqliteDatabase): boolean {
+  const row = db
+    .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'code_nodes_fts'")
+    .get();
+  return Boolean(row);
+}
+
 interface NodeSqliteModule {
   DatabaseSync: new (path: string, options?: { open?: boolean; readOnly?: boolean; enableForeignKeyConstraints?: boolean }) => SqliteDatabase;
 }
@@ -49,11 +56,14 @@ export function openSqliteDatabase(
   const timeout = options.busyTimeoutMs ?? 8000;
   try {
     db.exec(`PRAGMA busy_timeout = ${Math.max(1000, Math.floor(timeout))};`);
+    db.exec("PRAGMA cache_size = -64000;");
+    db.exec("PRAGMA temp_store = MEMORY;");
+    db.exec("PRAGMA mmap_size = 268435456;");
     if (!options.readOnly) {
       try {
         db.exec("PRAGMA journal_mode = WAL;");
         db.exec("PRAGMA synchronous = NORMAL;");
-        db.exec("PRAGMA temp_store = MEMORY;");
+        db.exec("PRAGMA journal_size_limit = 67108864;");
       } catch (walErr) {
         if (!isSqliteBusyError(walErr)) {
           db.exec("PRAGMA journal_mode = DELETE;");

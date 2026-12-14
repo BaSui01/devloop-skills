@@ -19,7 +19,7 @@ import {
   sha256,
   stableHash,
 } from "../core/utils.js";
-import { CURRENT_SCHEMA_VERSION, SCHEMA_V1_SQL } from "./schema.js";
+import { CODE_GRAPH_FTS_MARKER, CURRENT_SCHEMA_VERSION, loadCodeGraphSchemaSql, SCHEMA_V1_SQL } from "./schema.js";
 import {
   isSqliteBusyError,
   openSqliteDatabase,
@@ -676,6 +676,27 @@ export function initializeAndMigrateDatabase(
             migrated = true;
           }
 
+          if (currentVersion < 2) {
+            const codeGraphSql = loadCodeGraphSchemaSql();
+            const ftsIdx = codeGraphSql.indexOf(CODE_GRAPH_FTS_MARKER);
+            if (ftsIdx >= 0) {
+              db.exec(codeGraphSql.slice(0, ftsIdx));
+              try {
+                db.exec(codeGraphSql.slice(ftsIdx));
+              } catch (ftsErr) {
+                warnings.push(
+                  `FTS5 unavailable in this SQLite build (${ftsErr instanceof Error ? ftsErr.message : String(ftsErr)}); falling back to index/LIKE search.`
+                );
+              }
+            } else {
+              db.exec(codeGraphSql);
+            }
+            db.prepare(
+              "INSERT OR IGNORE INTO schema_migrations(version, name, checksum, applied_at) VALUES(?,?,?,?)"
+            ).run(2, "code_graph_v2_schema", sha256(codeGraphSql), nowIso());
+            migrated = true;
+          }
+
           if (!options.isGlobalDb) {
             db.prepare(
               "INSERT OR IGNORE INTO projects(id, root_path, name, created_at, updated_at) VALUES(?,?,?,?,?)"
@@ -740,7 +761,9 @@ export function initializeAndMigrateDatabase(
 
 export function exportDatabaseState(db: SqliteDatabase): Record<string, unknown[]> {
   const tables = db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts%' ORDER BY name"
+    )
     .all()
     .map((r) => String(r.name));
   const out: Record<string, unknown[]> = {};

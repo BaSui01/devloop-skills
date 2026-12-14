@@ -24,15 +24,21 @@
     "GOVERNANCE.md",
     "EVOLUTION.md",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "SKILL_SOURCES.md",
+    "upstream-skills.json",
+    "licenses/",
     "CHANGELOG.md",
     "assets/"
   ],
   "scripts": {
-    "build": "tsc --project tsconfig.json && tsc --project tsconfig.dashboard.json",
+    "build": "tsc --project tsconfig.json && tsc --project tsconfig.dashboard.json && npm run copy-assets",
+    "copy-assets": "node scripts/copy-assets.mjs",
     "prepack": "npm run build",
     "pretest": "npm run build",
     "prerelease:check": "npm run build",
     "validate": "node scripts/validate-skills.mjs",
+    "skills:upstream": "node scripts/upstream-skills.mjs",
     "sync": "node scripts/sync-skills.mjs --target all --scope project --mode auto",
     "sync:copy": "node scripts/sync-skills.mjs --target all --scope project --mode copy",
     "test": "node --test",
@@ -70,9 +76,12 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "ignore": "^7.0.14",
     "playwright-core": "1.60.0",
     "pngjs": "7.0.0",
+    "tree-sitter-wasms": "^0.1.11",
     "typescript": "5.9.3",
+    "web-tree-sitter": "^0.25.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
