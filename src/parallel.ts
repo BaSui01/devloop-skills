@@ -156,7 +156,7 @@ export async function runParallel(argv: string[], launch: Launch = native) {
             const response = readReply(await launch(worker, prompt, sandbox.project, timeout), 1, false, worker.host);
             remaining();
             sandbox.validate(false);
-            entry.evidence = response.evidence;
+            entry.evidence = response.evidence ?? [];
             entry.status = "ready";
           } catch (error) {
             entry.status = "blocked";

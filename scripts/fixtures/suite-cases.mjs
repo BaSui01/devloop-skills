@@ -3,9 +3,11 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { buildContext, contracts, domain, learn, trace } from "../../dist/knowledge/index.js";
 import { designCatalog } from "../../dist/design.js";
-import { analyzeProject, inspectContext } from "../context.mjs";
+import { analyzeProject, inspectContext } from "../../dist/context/project-context.js";
+import { openCodeGraph } from "../../dist/codegraph.js";
+import { GraphQueries } from "../../dist/storage/graph-queries.js";
+import { openReadOnlyCodeDbIfReady } from "../../dist/storage/store.js";
 import { audit } from "../audit.mjs";
-import { buildGraph, impact } from "../graph.mjs";
 import { measurementDiff } from "../visual/diff.mjs";
 import { routing } from "../team.mjs";
 import { addMemory, memoryBrief, recall } from "../memory.mjs";
@@ -22,20 +24,28 @@ const refund = "export function requestRefund() {}";
 const library = { "src/lib.ts": refund };
 const usage = { ...library, "order.ts": 'import {requestRefund} from "./src/lib"; requestRefund();' };
 const context = (root, options) => buildContext(root, "requestRefund", options);
-understand("active-peer", { ...library, "legacy/lib.ts": refund }, ({ root }) =>
-  assert.equal(context(root).files[0].path, "src/lib.ts"));
-understand("symbol-location", library, ({ root }) =>
-  assert.equal(context(root).files[0].reason, "symbol"));
-understand("scoped-ranking", usage, ({ root }) =>
-  assert.deepEqual(context(root, { scope:["src"] }).files.map(f => f.path), ["src/lib.ts"]));
-understand("test-discovery", { ...library, "refund.test.ts": usage["order.ts"] }, ({ root }) =>
-  assert.deepEqual(context(root).tests, ["refund.test.ts"]));
-understand("bounded-response", usage, ({ root }) => {
-  const result = context(root, { maxTokens: 256 });
+understand("active-peer", { ...library, "legacy/lib.ts": refund }, async ({ root }) =>
+  assert.equal((await context(root)).files[0].path, "src/lib.ts"));
+understand("symbol-location", library, async ({ root }) =>
+  assert.equal((await context(root)).files[0].reason, "symbol"));
+understand("scoped-ranking", usage, async ({ root }) =>
+  assert.deepEqual((await context(root, { scope:["src"] })).files.map(f => f.path), ["src/lib.ts"]));
+understand("test-discovery", { ...library, "refund.test.ts": usage["order.ts"] }, async ({ root }) =>
+  assert.deepEqual((await context(root)).tests, ["refund.test.ts"]));
+understand("bounded-response", usage, async ({ root }) => {
+  const result = await context(root, { maxTokens: 256 });
   assert.ok(result.truncated && result.estimatedTokens <= 256);
 });
-understand("ignore-file", { ...usage, ".devloopignore": "order.ts" }, ({ root }) =>
-  assert.deepEqual(buildGraph(root).nodes.map(n => n.path).filter(p => p.endsWith(".ts")), ["src/lib.ts"]));
+understand("ignore-file", { ...usage, ".devloopignore": "order.ts" }, async ({ root }) => {
+  await openCodeGraph(root).sync();
+  const ro = openReadOnlyCodeDbIfReady(root);
+  try {
+    const tsFiles = new GraphQueries(ro.db).getAllFiles().map((f) => f.path).filter((p) => p.endsWith(".ts"));
+    assert.deepEqual(tsFiles, ["src/lib.ts"]);
+  } finally {
+    ro.close();
+  }
+});
 understand("manual-policy", { ...library, ".agents/rules/project-guide.md": "Keep team conventions" }, ({ root }) => {
   analyzeProject(root);
   assert.equal(readFileSync(join(root, ".agents/rules/project-guide.md"), "utf8"), "Keep team conventions");
@@ -139,10 +149,10 @@ full("go-sdk", { "api.go": 'r.POST("/charge", handler)', "sdk.ts": 'client.reque
   assert.ok(contracts(root).links.some(link => link.routes.length && link.clients.length)));
 full("python-consumer", { ...endpoint, "sdk.py": 'httpx.get("/orders/{oid}")' }, ({ root }) =>
   assert.equal(contracts(root).links[0].clients[0].file, "sdk.py"));
-full("trace-handler", linked, ({ root }) =>
-  assert.equal(trace(root, "GET /orders/{id}").matches[0].routes[0].handler, "readOrder"));
-full("trace-filter", linked, ({ root }) =>
-  assert.deepEqual(trace(root, "POST /orders/:id").matches, []));
+full("trace-handler", linked, async ({ root }) =>
+  assert.equal((await trace(root, "GET /orders/{id}")).matches[0].routes[0].handler, "readOrder"));
+full("trace-filter", linked, async ({ root }) =>
+  assert.deepEqual((await trace(root, "POST /orders/:id")).matches, []));
 
 const debug = group("debugging");
 const ok = ["check", "--", process.execPath, "-e", "process.exit(0)"];
@@ -207,39 +217,53 @@ debug("reject-self-modifying-check", {}, ({ task }) => {
 });
 
 const arch = group("architecture");
-const graph = (root) => impact(buildGraph(root), "src/lib.ts");
-arch("consumer", usage, ({ root }) => assert.deepEqual(graph(root).direct, ["order.ts"]));
-arch("alias", { ...library, "index.ts": 'import {requestRefund as ask} from "./src/lib"; function order(){ ask(); }' }, ({ root }) =>
-  assert.equal(graph(root).callers[0].caller, "order"));
-arch("reexport", { ...library, "index.ts": 'export * from "./src/lib"' }, ({ root }) =>
-  assert.ok(buildGraph(root).edges.some(e => e.kind === "export" && e.to === "src/lib.ts")));
-arch("reverse-tests", { ...usage, "app.test.ts": 'import "./order";' }, ({ root }) =>
-  assert.deepEqual(graph(root).tests, ["app.test.ts"]));
-arch("homonym", { ...usage, "copy.ts": refund }, ({ root }) =>
-  assert.deepEqual(impact(buildGraph(root), "copy.ts").affected, []));
-arch("type-reference", { "id.ts": "export type ID = string", "dto.ts": 'import type {ID} from "./id"; type Key = ID' }, ({ root }) =>
-  assert.ok(buildGraph(root).edges.some(e => e.kind === "reference" && e.symbol === "ID")));
+const graph = async (root, target = "src/lib.ts") => (await openCodeGraph(root).impact(target)).report;
+arch("consumer", usage, async ({ root }) => assert.deepEqual((await graph(root)).directFiles, ["order.ts"]));
+arch("alias", { ...library, "index.ts": 'import {requestRefund as ask} from "./src/lib"; function order(){ ask(); }' }, async ({ root }) =>
+  assert.equal((await graph(root)).callers[0].name, "order"));
+arch("reexport", { ...library, "index.ts": 'export * from "./src/lib"' }, async ({ root }) => {
+  await openCodeGraph(root).sync();
+  const ro = openReadOnlyCodeDbIfReady(root);
+  try {
+    assert.ok(new GraphQueries(ro.db).getCrossFileEdgeRecords(["exports"]).some((e) => e.to === "src/lib.ts"));
+  } finally {
+    ro.close();
+  }
+});
+arch("reverse-tests", { ...usage, "app.test.ts": 'import "./order";' }, async ({ root }) =>
+  assert.deepEqual((await graph(root)).tests, ["app.test.ts"]));
+arch("homonym", { ...usage, "copy.ts": refund }, async ({ root }) =>
+  assert.deepEqual((await graph(root, "copy.ts")).affectedFiles, []));
+arch("type-reference", { "id.ts": "export type ID = string", "dto.ts": 'import type {ID} from "./id"; type Key = ID' }, async ({ root }) => {
+  await openCodeGraph(root).sync();
+  const ro = openReadOnlyCodeDbIfReady(root);
+  try {
+    assert.ok(new GraphQueries(ro.db).getCrossFileEdgeRecords(["references"]).some((e) => e.symbol === "ID"));
+  } finally {
+    ro.close();
+  }
+});
 for (const [id, files, rules] of [
   ["import-cycle", { "a.ts": 'import "./b"', "b.ts": 'import "./a"' }, {}],
   ["module-boundary", usage, { forbiddenImports: [{ from: "order.ts", to: "src" }] }],
   ["dependency-count", { ...usage, "app.ts": 'import "./order"; import "./src/lib"' }, { maxDependencies: 1 }],
   ["legacy-import", { "app.ts": 'import "./legacy/old"', "legacy/old.ts": refund }, {}],
-]) arch(id, { ...files, ".agents/rules/audit.json": JSON.stringify(rules) }, ({ root }) => {
+]) arch(id, { ...files, ".agents/rules/audit.json": JSON.stringify(rules) }, async ({ root }) => {
   analyzeProject(root);
-  assert.ok(audit(root).findings.some(item => item.rule === id));
+  assert.ok((await audit(root)).findings.some(item => item.rule === id));
 });
 
 const security = group("security");
 security("tenant-evidence", { "auth.ts": "requireTenant(session)" }, ({ root }) =>
   assert.equal(domain(root).permissions[0].name, "requireTenant"));
-security("trace-guard", { "api.ts": endpoint["api.ts"] + "\nfunction readOrder(){ checkPermission() }", "other.ts": "otherGuard()" }, ({ root }) =>
-  assert.deepEqual(trace(root, "/orders/:id").permissions.map(c => c.name), ["checkPermission"]));
+security("trace-guard", { "api.ts": endpoint["api.ts"] + "\nfunction readOrder(){ checkPermission() }", "other.ts": "otherGuard()" }, async ({ root }) =>
+  assert.deepEqual((await trace(root, "/orders/:id")).permissions.map(c => c.name), ["checkPermission"]));
 security("ignore-comments", { "api.ts": "// checkPermission()" }, ({ root }) =>
   assert.deepEqual(domain(root).permissions, []));
 security("strip-query", { "api.ts": 'fetch("/api/view?token=private")' }, ({ root }) =>
   assert.equal(contracts(root).links[0].path, "/api/view"));
-security("no-source-leak", { "src/lib.ts": refund + "/* secret-marker */" }, ({ root }) =>
-  assert.doesNotMatch(JSON.stringify(context(root)), /secret-marker/));
+security("no-source-leak", { "src/lib.ts": refund + "/* secret-marker */" }, async ({ root }) =>
+  assert.doesNotMatch(JSON.stringify(await context(root)), /secret-marker/));
 security("scope-traversal", {}, ({ task }) =>
   assert.throws(() => task("start", "Change", "--scope", "../outside"), /relative/));
 security("manual-approval", {}, ({ task }) => {

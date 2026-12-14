@@ -6,7 +6,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { directoryRules, ignored } from "../scripts/context/sources.mjs";
+import { directoryRules, ignored, type IgnoreRule } from "./extraction/scanner.js";
 import { checkRelative } from "../scripts/tasks-state.mjs";
 import { projectPath } from "../scripts/project-files.mjs";
 
@@ -24,7 +24,7 @@ const digest = (file: string) => {
 
 function walk(root: string, destination?: string): Snapshot {
   const snapshot: Snapshot = new Map();
-  function visit(prefix: string, parent: unknown[]) {
+  function visit(prefix: string, parent: readonly IgnoreRule[]) {
     const entries = readdirSync(join(root, prefix), { withFileTypes: true });
     const rules = directoryRules(root, prefix, entries, parent);
     for (const entry of entries) {

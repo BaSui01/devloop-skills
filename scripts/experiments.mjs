@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { projectPath, readData, saveData } from "./project-files.mjs";
 import { sensitive } from "../dist/knowledge/rank.js";
+import { upstreamSkillIds } from "./upstream-skills.mjs";
 
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function skillPath(skill) {
@@ -106,6 +107,9 @@ export function experiment(root, action, id, options = {}) {
   }
   function save() { saveData(root, ledger, { ...record, checksum:digest(record) }); }
   if (proposing) {
+    if (upstreamSkillIds(root).includes(id)) {
+      throw new Error("Skill " + id + " is vendored verbatim from upstream; update it with npm run skills:upstream");
+    }
     const before = read(root, skillPath(id));
     const lesson = options.lesson?.trim();
     if (!!lesson === !!options.file) throw new Error("Provide one lesson or candidate file");

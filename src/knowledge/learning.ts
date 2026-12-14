@@ -43,7 +43,7 @@ export function learn(root: string, action: string, subject?: string, options: O
   } else if (action === "mine") {
     // Only aggregate stable gate IDs and return codes. Command output and
     // arguments can contain credentials, user data or instructions.
-    const state = readData(root, ".agents/state/current-task.json", {});
+    const state = readData<{ history?: Run[]; current?: Run }>(root, ".agents/state/current-task.json", {});
     const groups = new Map<string, string[]>();
     const jsonTasks: Run[] = [...(state.history ?? []), ...(state.current ? [state.current] : [])];
     const sqliteTasks = readAllTasksFromSqlite(root) as unknown as Run[];

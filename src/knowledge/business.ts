@@ -1,18 +1,15 @@
-import { scan } from "../../scripts/context/sources.mjs";
-import { extract } from "../../scripts/context/evidence.mjs";
-import { buildGraph, readGraph } from "../../scripts/graph.mjs";
+import { scan } from "../extraction/scanner.js";
+import { extract } from "../context/evidence.js";
+import { openCodeGraph } from "../codegraph.js";
+import { lookupSymbols } from "../graph/symbol-lookup.js";
+import { isTestFile } from "../search/query-utils.js";
+import { GraphQueries } from "../storage/graph-queries.js";
+import { openReadOnlyCodeDbIfReady } from "../storage/store.js";
 import { rank, sensitive } from "./rank.js";
 
 type Span = { file: string; line: number };
 export type Endpoint = Span & { method: string; path: string; handler?: string };
 export type Edge = { from: string; to: string; kind: string; caller?: string; symbol?: string; line: number };
-export type Graph = {
-  fingerprint: string;
-  nodes: {path: string; test: boolean}[];
-  edges: Edge[];
-  symbols: {file: string; name: string; kind: string; line: number}[];
-  warnings: string[];
-};
 interface Clue extends Span { name: string }
 type Facts = Record<string, [string, number][]>;
 type FileFacts = Record<string, { facts: Facts }>;
@@ -112,7 +109,7 @@ export function inventory(root: string, onText?: (file: string, source: string) 
     effects: [], warnings: [], fingerprint: "",
   };
   const result = scan(root, null, (file: string, source: string, truncated: boolean) => {
-    if (truncated) model.warnings.push(file + ": limited to first 256 KiB");
+    if (truncated) model.warnings.push(file + ": exceeded 4 MiB limit");
     inspect(file, source, model);
     onText?.(file, source);
     return extract(file, source, truncated);
@@ -121,12 +118,46 @@ export function inventory(root: string, onText?: (file: string, source: string) 
   return { model, files: result.files as FileFacts };
 }
 
-export function resolvedGraph(root: string, fingerprint: string): Graph {
-  let graph: Graph | undefined;
-  try { graph = readGraph(root); } catch { /* ignore invalid cache and rebuild from source */ }
-  if (graph?.fingerprint !== fingerprint || !Array.isArray(graph.symbols)) graph = buildGraph(root) as Graph;
-  if (graph.fingerprint !== fingerprint) throw new Error("Sources changed while assembling knowledge. Retry on stable input.");
-  return graph;
+export async function ensureSyncedCodeGraph(
+  root: string,
+  expectedFingerprint?: string,
+): Promise<{
+  queries: GraphQueries;
+  fingerprint: string;
+  warnings: string[];
+  close(): void;
+}> {
+  let ro = openReadOnlyCodeDbIfReady(root);
+  let warnings: string[] = [];
+  if (ro) {
+    const q = new GraphQueries(ro.db);
+    const currentFp = q.getMetadata("fingerprint");
+    if (!expectedFingerprint || currentFp === expectedFingerprint) {
+      return {
+        queries: q,
+        fingerprint: currentFp ?? "",
+        warnings,
+        close: ro.close,
+      };
+    }
+    ro.close();
+  }
+
+  const syncRes = await openCodeGraph(root).sync();
+  warnings = syncRes.warnings;
+  if (expectedFingerprint && syncRes.fingerprint !== expectedFingerprint) {
+    throw new Error("Sources changed while assembling knowledge. Retry on stable input.");
+  }
+  ro = openReadOnlyCodeDbIfReady(root);
+  if (!ro) {
+    throw new Error("Code graph database unavailable after sync.");
+  }
+  return {
+    queries: new GraphQueries(ro.db),
+    fingerprint: syncRes.fingerprint,
+    warnings,
+    close: ro.close,
+  };
 }
 
 export function domain(root: string) {
@@ -159,36 +190,58 @@ export function contracts(root: string) {
   return linkContracts(domain(root));
 }
 
-export function trace(root: string, query: string) {
+export async function trace(root: string, query: string) {
   if (!query.trim()) throw new Error("Supply a route, symbol or business term");
   const model = domain(root);
-  const graph = resolvedGraph(root, model.fingerprint);
-  const linked = linkContracts(model);
-  const exact = /^(?:(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s+)?(\/\S+)$/i.exec(query.trim());
-  const selected = exact
-    ? linked.links.filter((r) => r.path === shape(exact[2]) && (!exact[1] || r.method === exact[1].toUpperCase()))
-    : rank(linked.links, query, (r) => [r.path, ...r.routes.map((e) => e.handler ?? "")].join(" ")).slice(0, 8).map((m) => m.item);
-  const files = new Set(selected.flatMap((r) => [...r.routes, ...r.clients].map((e) => e.file)));
-  if (!exact) for (const { item } of rank(graph.symbols, query, (s) => s.name).slice(0, 8)) files.add(item.file);
-  // Prefer handlers and nearby calls rather than the first 120 unrelated
-  // functions of a shared router or generated SDK.
-  const targets = selected.flatMap((r) => [...r.routes, ...r.clients]);
-  const named = new Set(targets.flatMap((t) => t.handler ? [t.handler.split(".").at(-1)] : []));
-  const relevance = (edge: Edge) => {
-    if ((edge.caller && named.has(edge.caller)) || (edge.symbol && named.has(edge.symbol))) return 0;
-    if (edge.caller === query || edge.symbol === query) return 0;
-    const source = targets.filter((t) => t.file === edge.from).map((t) => Math.abs(t.line - edge.line));
-    return source.length ? 1 + Math.min(...source) : 100;
-  };
-  const calls = graph.edges.filter((e) => e.kind === "call" && (files.has(e.from) || files.has(e.to)))
-    .map((edge) => ({ edge, score: relevance(edge) })).sort((a, b) => a.score - b.score)
-    .slice(0, 60).map(({edge}) => edge);
-  const evidenceFiles = new Set([...files, ...calls.flatMap((e) => [e.from, e.to])]);
-  const tests = new Set(graph.nodes.filter((n) => n.test).map((n) => n.path));
-  const related = (values: Clue[]) => values.filter((v) => evidenceFiles.has(v.file)).slice(0, 80);
-  return { query, matches: selected, calls, permissions: related(model.permissions), effects: related(model.effects),
-    states: related(model.states), schemas: related(model.schemas),
-    tests: [...new Set(graph.edges.filter((e) => evidenceFiles.has(e.to) && tests.has(e.from)).map((e) => e.from))],
-    gaps: linked.gaps.filter((g) => selected.some((m) => m.path === g.path && m.method === g.method)),
-    warnings: [...linked.warnings, ...graph.warnings, "Related files and calls are evidence leads, not proof of a runtime path."] };
+  const { queries, warnings, close } = await ensureSyncedCodeGraph(root, model.fingerprint);
+  try {
+    const linked = linkContracts(model);
+    const exact = /^(?:(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s+)?(\/\S+)$/i.exec(query.trim());
+    const selected = exact
+      ? linked.links.filter((r) => r.path === shape(exact[2]) && (!exact[1] || r.method === exact[1].toUpperCase()))
+      : rank(linked.links, query, (r) => [r.path, ...r.routes.map((e) => e.handler ?? "")].join(" ")).slice(0, 8).map((m) => m.item);
+    const files = new Set(selected.flatMap((r) => [...r.routes, ...r.clients].map((e) => e.file)));
+    if (!exact) {
+      for (const hit of lookupSymbols(queries, query, { limit: 12 })) {
+        files.add(hit.node.filePath);
+      }
+    }
+    const targets = selected.flatMap((r) => [...r.routes, ...r.clients]);
+    const named = new Set(targets.flatMap((t) => (t.handler ? [t.handler.split(".").at(-1)] : [])));
+    const relevance = (edge: Edge) => {
+      if ((edge.caller && named.has(edge.caller)) || (edge.symbol && named.has(edge.symbol))) return 0;
+      if (edge.caller === query || edge.symbol === query) return 0;
+      const source = targets.filter((t) => t.file === edge.from).map((t) => Math.abs(t.line - edge.line));
+      return source.length ? 1 + Math.min(...source) : 100;
+    };
+    const crossEdges = queries.getCrossFileEdgeRecords(["calls", "references", "instantiates", "imports", "exports"]);
+    const calls: Edge[] = crossEdges
+      .filter((e) => (e.kind === "calls" || e.kind === "instantiates") && (files.has(e.from) || files.has(e.to)))
+      .map((edge) => ({ edge, score: relevance(edge) }))
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 60)
+      .map(({ edge }) => edge);
+    const evidenceFiles = new Set([...files, ...calls.flatMap((e) => [e.from, e.to])]);
+    const related = (values: Clue[]) => values.filter((v) => evidenceFiles.has(v.file)).slice(0, 80);
+    const testReferrers = new Set<string>();
+    for (const e of crossEdges) {
+      if (evidenceFiles.has(e.to) && isTestFile(e.from)) {
+        testReferrers.add(e.from);
+      }
+    }
+    return {
+      query,
+      matches: selected,
+      calls,
+      permissions: related(model.permissions),
+      effects: related(model.effects),
+      states: related(model.states),
+      schemas: related(model.schemas),
+      tests: [...testReferrers],
+      gaps: linked.gaps.filter((g) => selected.some((m) => m.path === g.path && m.method === g.method)),
+      warnings: [...linked.warnings, ...warnings, "Related files and calls are evidence leads, not proof of a runtime path."],
+    };
+  } finally {
+    close();
+  }
 }

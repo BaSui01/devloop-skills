@@ -33,11 +33,11 @@ export function routing(goal, scope, { team = "single", host, assign = [] }) {
   }));
 }
 
-export function delegate({ plan, stage, session, run, root, id, attempt }) {
+export async function delegate({ plan, stage, session, run, root, id, attempt }) {
   const receipts = [];
   for (const member of plan.filter((m) => m.stage === stage)) {
     const before = member.readOnly && fingerprint(root);
-    const response = run(member, session.slice(-5));
+    const response = await run(member, session.slice(-5));
     if (member.readOnly && before !== fingerprint(root)) {
       throw new Error(member.role + " changed the source during a read-only assignment");
     }

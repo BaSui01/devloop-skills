@@ -8,7 +8,7 @@ import { executeTask } from "./tasks.mjs";
 export const suiteHelp = "suite [--split all|development|holdout] [--category NAME] [--case CATEGORY/NAME] [--baseline REPORT.json] [--json]";
 const version = 1;
 
-function runCase({ id, category, files, verify, split }) {
+async function runCase({ id, category, files, verify, split }) {
   const root = mkdtempSync(join(tmpdir(), "devloop-suite-"));
   const start = performance.now();
   const task = (...args) => executeTask(["--project", root, ...args]);
@@ -19,7 +19,7 @@ function runCase({ id, category, files, verify, split }) {
   const result = { id, category, split, ok:false };
   try {
     for (const [file, content] of Object.entries(files)) put(file, content);
-    verify({ root, put, task });
+    await verify({ root, put, task });
     result.ok = true;
   } catch (error) {
     result.error = error.message;
@@ -44,7 +44,7 @@ export function compareSuite(before, after) {
   return { regressions, improvements, deltaPoints: 100 * (improvements.length - regressions.length) / baseline.size };
 }
 
-export function suite(args = []) {
+export async function suite(args = []) {
   const { values } = parseArgs({ args, options:{
     split:{ type:"string", default:"all" }, category:{ type:"string" }, case:{ type:"string" },
     json:{ type:"boolean" }, baseline:{ type:"string" },
@@ -53,7 +53,8 @@ export function suite(args = []) {
     .filter(c => (values.split === "all" || values.split === c.split) &&
       (values.category === undefined || c.category === values.category) && (values.case === undefined || c.id === values.case));
   if (!selected.length) throw new Error("No matching suite cases. " + suiteHelp);
-  const results = selected.map(runCase);
+  const results = [];
+  for (const item of selected) results.push(await runCase(item));
   const passed = results.filter(r => r.ok).length;
   const total = results.length;
   const report = { suiteVersion: version, host:"offline", ok:passed === total, passed, total,
@@ -64,9 +65,9 @@ export function suite(args = []) {
   return report;
 }
 
-export function runSuite(args) {
+export async function runSuite(args) {
   if (args.includes("--help") || args.includes("-h")) return console.log(suiteHelp);
-  const report = suite(args);
+  const report = await suite(args);
   if (args.includes("--json")) console.log(JSON.stringify(report));
   else {
     console.log("Offline engineering suite", report.passed + "/" + report.total, report.score + "%");

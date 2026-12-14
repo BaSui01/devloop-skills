@@ -3,8 +3,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { DEVLOOP_VERSION } from "./core/types.js";
-import { buildGraph, impact } from "../scripts/graph.mjs";
-import { inspectContext } from "../scripts/context.mjs";
+import { openCodeGraph } from "./codegraph.js";
+import { inspectContext } from "./context/project-context.js";
+import type { CodeNodeKind } from "./extraction/types.js";
 import { executeTask } from "../scripts/tasks.mjs";
 import { addMemory, recall } from "../scripts/memory.mjs";
 import { inspectVisual } from "../scripts/visual.mjs";
@@ -12,7 +13,7 @@ import { designCatalog } from "./design.js";
 import { buildContext, contracts, domain, trace } from "./knowledge/index.js";
 import { testPlan } from "./testing.js";
 import { reviewChanges, health } from "./health.js";
-import { argumentsFor, display, listed, type Graph } from "./common.js";
+import { argumentsFor, display, listed } from "./common.js";
 import { installMcp, appSetup } from "./host-config.js";
 import { openStorage } from "./storage/store.js";
 import { collectSystemHealth } from "./observability/metrics-and-soak.js";
@@ -33,6 +34,8 @@ const message = (data: unknown) => {
   return { content: [{ type: "text" as const, text }] };
 };
 
+const markdownResult = (text: string) => ({ content: [{ type: "text" as const, text }] });
+
 export function createMcp(root: string, writable = false, browser = false, gates = new Map<string, string[]>()) {
   const server = new McpServer({ name: "devloop-skills", version: DEVLOOP_VERSION });
   server.registerTool("evolution_report", { description: "Read local completion, retrieval and recovery metrics by version." }, async () =>
@@ -41,12 +44,11 @@ export function createMcp(root: string, writable = false, browser = false, gates
   const input = z.string().trim().min(1).max(4000);
   const paths = z.array(input).max(50);
   const positive = z.number().int().nonnegative();
+  const limitParam = positive.min(1).max(200);
   const task = (action: string, ...args: string[]) => executeTask([action, "--project", root, ...args]);
-  const guarded = () => {
-    if (!writable) throw new Error("Read-only server. Start with --allow-write for this operation.");
-  };
   const role = z.enum(["researcher", "architect", "designer", "implementer", "backend-developer", "frontend-developer", "browser-verifier", "reviewer"]);
   const strings = (name: string, values: string[]) => values.flatMap((item) => [name, item]);
+  const graphReader = () => openCodeGraph(root);
 
   // Existing v0.4 - v0.6 tools (preserved)
   server.registerTool("project_analyze", { description: "Read the current project and check index freshness." }, async () => {
@@ -63,119 +65,364 @@ export function createMcp(root: string, writable = false, browser = false, gates
         maxTokens: z.number().int().min(256).max(50000).optional(),
       },
     },
-    async ({ goal, ...opts }) => message(buildContext(root, goal, opts))
+    async ({ goal, ...opts }) => message(await buildContext(root, goal, opts))
   );
   server.registerTool(
-    "project_graph",
+    "graph_explore",
     {
-      description: "Read a page of dependency and symbol edges.",
+      description: "Explore the codebase for a query using FTS5, camelCase segment recall, and bounded BFS slices.",
       inputSchema: {
-        file: input.optional(),
-        offset: positive.default(0),
-        limit: positive.min(1).max(200).default(50),
+        query: input,
+        maxTokens: z.number().int().min(250).max(12000).default(1800),
+        maxDepth: z.number().int().min(1).max(4).default(2),
+        limit: z.number().int().min(1).max(25).default(8),
+        includeTests: z.boolean().default(false),
+        format: z.enum(["markdown", "json"]).default("markdown"),
       },
     },
-    async ({ file, offset, limit }) => {
-      const graph: Graph = buildGraph(root);
-      const links = graph.edges.filter((e) => !file || e.from === file || e.to === file);
-      return message({
-        fingerprint: graph.fingerprint,
-        total: links.length,
-        edges: links.slice(offset, offset + limit),
-        symbols: graph.symbols.filter((s) => !file || s.file === file).slice(offset, offset + limit),
-        warnings: graph.warnings,
-      });
+    async ({ query, maxTokens, maxDepth, limit, includeTests, format }) => {
+      const res = await graphReader().explore(query, { maxTokens, maxDepth, limit, includeTests });
+      return format === "json"
+        ? message({
+            query: res.context.query,
+            summary: res.context.summary,
+            entryPoints: res.context.entryPoints,
+            relatedFiles: res.context.relatedFiles,
+            staleFiles: res.context.staleFiles,
+            stats: res.context.stats,
+            codeBlocks: res.context.codeBlocks,
+          })
+        : markdownResult(res.markdown);
     }
   );
-  server.registerTool("project_impact", { description: "Find consumers and tests for a relative path.", inputSchema: { path: input } }, async ({ path }) =>
-    message(impact(buildGraph(root), path))
+  server.registerTool(
+    "graph_search",
+    {
+      description: "Search indexed symbols by exact name, FTS5, camelCase/PascalCase segments, and object members.",
+      inputSchema: {
+        query: input,
+        kind: input.optional(),
+        filePath: input.optional(),
+        limit: limitParam.default(20),
+        includeGenerated: z.boolean().default(false),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ query, kind, filePath, limit, includeGenerated, format }) => {
+      const res = await graphReader().search(query, {
+        kind: kind as CodeNodeKind | undefined,
+        filePath,
+        limit,
+        includeGenerated,
+      });
+      return format === "json"
+        ? message({ count: res.results.length, results: res.results })
+        : markdownResult(res.markdown);
+    }
+  );
+  server.registerTool(
+    "graph_node",
+    {
+      description: "Inspect a symbol or file:line with stat-verified source slice, members, callers, and callees.",
+      inputSchema: {
+        target: input,
+        filePath: input.optional(),
+        includeSource: z.boolean().default(true),
+        maxLines: z.number().int().min(5).max(200).default(65),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ target, filePath, includeSource, maxLines, format }) => {
+      const res = await graphReader().node(target, { filePath, includeSource, maxLines });
+      return format === "json" ? message(res) : markdownResult(res.markdown);
+    }
+  );
+  server.registerTool(
+    "graph_callers",
+    {
+      description: "Find callers of a symbol or file (non-test files prioritized) with exact call-site line numbers.",
+      inputSchema: {
+        target: input,
+        filePath: input.optional(),
+        limit: limitParam.default(25),
+        offset: positive.default(0),
+        nonTestFirst: z.boolean().default(true),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ target, filePath, limit, offset, nonTestFirst, format }) => {
+      const res = await graphReader().callers(target, { filePath, limit, offset, nonTestFirst });
+      return format === "json" ? message(res) : markdownResult(res.markdown);
+    }
+  );
+  server.registerTool(
+    "graph_callees",
+    {
+      description: "Find callees invoked or referenced by a symbol or file with call-site line numbers.",
+      inputSchema: {
+        target: input,
+        filePath: input.optional(),
+        limit: limitParam.default(25),
+        offset: positive.default(0),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ target, filePath, limit, offset, format }) => {
+      const res = await graphReader().callees(target, { filePath, limit, offset });
+      return format === "json" ? message(res) : markdownResult(res.markdown);
+    }
+  );
+  server.registerTool(
+    "graph_impact",
+    {
+      description: "Compute bounded reverse-dependency impact (files, callers, tests) for a relative path or symbol.",
+      inputSchema: {
+        path: input,
+        maxDepth: z.number().int().min(1).max(8).default(4),
+        maxNodes: z.number().int().min(10).max(10000).optional(),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ path, maxDepth, maxNodes, format }) => {
+      const res = await graphReader().impact(path, { maxDepth, maxNodes });
+      return format === "json" ? message(res.report) : markdownResult(res.markdown);
+    }
+  );
+  server.registerTool(
+    "graph_cycles",
+    {
+      description: "Detect circular file import/export strongly-connected components via Tarjan SCC.",
+      inputSchema: {
+        limit: limitParam.default(30),
+        includeGenerated: z.boolean().default(false),
+        format: z.enum(["markdown", "json"]).default("markdown"),
+      },
+    },
+    async ({ limit, includeGenerated, format }) => {
+      const res = await graphReader().cycles({ limit, includeGenerated });
+      return format === "json" ? message(res.result) : markdownResult(res.markdown);
+    }
   );
   server.registerTool("business_trace", { description: "Trace route or domain evidence.", inputSchema: { query: input } }, async ({ query }) =>
-    message(trace(root, query))
+    message(await trace(root, query))
   );
-  server.registerTool("project_contracts", { description: "Match source API registrations and clients." }, async () => message(contracts(root)));
-  server.registerTool("project_domain", { description: "Find business entities and process evidence." }, async () => message(domain(root)));
-  server.registerTool("design_inspect", { description: "Inventory components, references and design tokens." }, async () => message(designCatalog(root)));
   server.registerTool(
-    "design_compare",
+    "project_contracts",
     {
-      description: "Compare a local browser view with a named baseline. Requires --allow-browser.",
+      description: "Match source API registrations and clients (supports summary and pagination).",
       inputSchema: {
-        url: input,
-        name: input,
-        selectors: paths.optional(),
+        summary: z.boolean().default(false),
+        offset: positive.default(0),
+        limit: limitParam.default(40),
       },
     },
-    async ({ url, name, selectors }) => {
-      if (!browser) throw new Error("Requires --allow-browser at server startup");
-      const result = await inspectVisual(["compare", "--project", root, "--name", name, "--url", url, ...strings("--selector", selectors ?? [])]);
+    async ({ summary, offset, limit }) => {
+      const data = contracts(root);
+      if (summary) {
+        return message({
+          summary: true,
+          routes: data.routes,
+          clients: data.clients,
+          declarations: data.declarations,
+          totalLinks: data.links.length,
+          totalGaps: data.gaps.length,
+          sampleGaps: data.gaps.slice(0, 10),
+          warnings: data.warnings,
+        });
+      }
       return message({
-        ok: result.ok,
-        report: result.report,
-        frames: result.frames.map((f: { id: string; issues: string[] }) => ({ id: f.id, issues: f.issues })),
+        totalLinks: data.links.length,
+        totalGaps: data.gaps.length,
+        offset,
+        limit,
+        hasMore: offset + limit < data.links.length || offset + limit < data.gaps.length,
+        links: data.links.slice(offset, offset + limit),
+        gaps: data.gaps.slice(offset, offset + limit),
+        warnings: data.warnings,
       });
     }
   );
+  server.registerTool(
+    "project_domain",
+    {
+      description: "Find business entities and process evidence (supports summary and pagination).",
+      inputSchema: {
+        summary: z.boolean().default(false),
+        offset: positive.default(0),
+        limit: limitParam.default(40),
+      },
+    },
+    async ({ summary, offset, limit }) => {
+      const data = domain(root);
+      const counts = {
+        routes: data.routes.length,
+        clients: data.clients.length,
+        declarations: data.declarations.length,
+        schemas: data.schemas.length,
+        permissions: data.permissions.length,
+        states: data.states.length,
+        effects: data.effects.length,
+      };
+      if (summary) {
+        return message({ fingerprint: data.fingerprint, summary: true, counts, warnings: data.warnings });
+      }
+      const slice = <T>(arr: readonly T[]) => arr.slice(offset, offset + limit);
+      return message({
+        fingerprint: data.fingerprint,
+        offset,
+        limit,
+        counts,
+        hasMore: Object.values(counts).some((c) => offset + limit < c),
+        routes: slice(data.routes),
+        clients: slice(data.clients),
+        declarations: slice(data.declarations),
+        schemas: slice(data.schemas),
+        permissions: slice(data.permissions),
+        states: slice(data.states),
+        effects: slice(data.effects),
+        warnings: data.warnings,
+      });
+    }
+  );
+  server.registerTool(
+    "design_inspect",
+    {
+      description: "Inventory components, references and design tokens (supports summary and pagination).",
+      inputSchema: {
+        summary: z.boolean().default(false),
+        offset: positive.default(0),
+        limit: limitParam.default(40),
+      },
+    },
+    async ({ summary, offset, limit }) => {
+      const data = designCatalog(root);
+      const counts = {
+        components: data.components.length,
+        references: data.references.length,
+        tokens: data.tokens.length,
+        layout: data.layout.length,
+        accessibility: data.accessibility.length,
+      };
+      if (summary) {
+        return message({ fingerprint: data.fingerprint, summary: true, counts, warnings: data.warnings });
+      }
+      const slice = <T>(arr: readonly T[]) => arr.slice(offset, offset + limit);
+      return message({
+        fingerprint: data.fingerprint,
+        offset,
+        limit,
+        counts,
+        hasMore: Object.values(counts).some((c) => offset + limit < c),
+        components: slice(data.components),
+        references: slice(data.references),
+        tokens: slice(data.tokens),
+        layout: slice(data.layout),
+        accessibility: slice(data.accessibility),
+        warnings: data.warnings,
+      });
+    }
+  );
+  if (browser) {
+    server.registerTool(
+      "design_compare",
+      {
+        description: "Compare a local browser view with a named baseline.",
+        inputSchema: {
+          url: input,
+          name: input,
+          selectors: paths.optional(),
+        },
+      },
+      async ({ url, name, selectors }) => {
+        const result = await inspectVisual(["compare", "--project", root, "--name", name, "--url", url, ...strings("--selector", selectors ?? [])]);
+        return message({
+          ok: result.ok,
+          report: result.report,
+          frames: result.frames.map((f: { id: string; issues: string[] }) => ({ id: f.id, issues: f.issues })),
+        });
+      }
+    );
+  }
   server.registerTool("memory_search", { description: "Find active decisions and recheck stale sources.", inputSchema: { query: input } }, async ({ query }) =>
     message(recall(root, query))
   );
-  server.registerTool(
-    "memory_record",
-    {
-      description: "Save a confirmed decision with source evidence.",
-      inputSchema: {
-        text: input,
-        source: paths.default([]),
-        kind: z.enum(["decision", "rule", "pitfall"]).default("decision"),
+  if (writable) {
+    server.registerTool(
+      "memory_record",
+      {
+        description: "Save a confirmed decision with source evidence.",
+        inputSchema: {
+          text: input,
+          source: paths.default([]),
+          kind: z.enum(["decision", "rule", "pitfall"]).default("decision"),
+        },
       },
-    },
-    async ({ text, ...values }) => {
-      guarded();
-      return message(addMemory(root, text, values));
-    }
-  );
-  server.registerTool(
-    "task_create",
-    { description: "Start an authorized project task.", inputSchema: { goal: input, scope: paths, criteria: paths.min(1) } },
-    async ({ goal, scope, criteria }) => {
-      guarded();
-      return message(task("start", goal, ...strings("--scope", scope), ...strings("--accept", criteria)));
-    }
-  );
+      async ({ text, ...values }) => {
+        return message(addMemory(root, text, values));
+      }
+    );
+    server.registerTool(
+      "task_create",
+      { description: "Start an authorized project task.", inputSchema: { goal: input, scope: paths, criteria: paths.min(1) } },
+      async ({ goal, scope, criteria }) => {
+        return message(task("start", goal, ...strings("--scope", scope), ...strings("--accept", criteria)));
+      }
+    );
+  }
   server.registerTool("task_resume", { description: "Read the current task, pending checks and handoff." }, async () => message(task("status")));
   server.registerTool(
     "task_dispatch",
     { description: "Prepare a scoped assignment for a host role. The calling host delegates it.", inputSchema: { role } },
     async ({ role }) => message({ role, brief: task("brief", role).brief })
   );
-  server.registerTool(
-    "verification_run",
-    { description: "Run a named, operator-supplied command on the active task.", inputSchema: { gate: input } },
-    async ({ gate }) => {
-      guarded();
-      const command = gates.get(gate);
-      if (!command) throw new Error("Gate not configured");
-      return message(task("check", "--gate", gate, "--", ...command));
-    }
-  );
-  server.registerTool(
-    "task_complete",
-    { description: "Complete a verified task with evidence per criterion.", inputSchema: { evidence: paths.min(1) } },
-    async ({ evidence }) => {
-      guarded();
-      return message(task("complete", ...strings("--evidence", evidence)));
-    }
-  );
-  server.registerTool("review_changes", { description: "Review Git changes and related static findings." }, async () => message(reviewChanges(root)));
+  if (writable) {
+    server.registerTool(
+      "verification_run",
+      { description: "Run a named, operator-supplied command on the active task.", inputSchema: { gate: input } },
+      async ({ gate }) => {
+        const command = gates.get(gate);
+        if (!command) throw new Error("Gate not configured");
+        return message(task("check", "--gate", gate, "--", ...command));
+      }
+    );
+    server.registerTool(
+      "task_complete",
+      { description: "Complete a verified task with evidence per criterion.", inputSchema: { evidence: paths.min(1) } },
+      async ({ evidence }) => {
+        return message(task("complete", ...strings("--evidence", evidence)));
+      }
+    );
+    server.registerTool(
+      "graph_enrich",
+      {
+        description: "Run offline compiler enrichment (rust-analyzer LSP / cargo expand) to index macro-generated Rust symbols and trait implementations.",
+        inputSchema: {
+          mode: z.enum(["auto", "lsp", "expand"]).default("auto"),
+          maxQueries: limitParam.default(60),
+          format: z.enum(["markdown", "json"]).default("markdown"),
+        },
+      },
+      async ({ mode, maxQueries, format }) => {
+        const res = await graphReader().enrich({
+          mode,
+          maxMacroQueries: maxQueries,
+          maxTraitQueries: maxQueries,
+          maxRefQueries: maxQueries,
+        });
+        return format === "json" ? message(res) : markdownResult(res.markdown);
+      }
+    );
+  }
+  server.registerTool("review_changes", { description: "Review Git changes and related static findings." }, async () => message(await reviewChanges(root)));
   server.registerTool(
     "audit_project",
     { description: "Audit source and project policy.", inputSchema: { deep: z.boolean().default(false) } },
-    async ({ deep }) => message(health(root, { deep }))
+    async ({ deep }) => message(await health(root, { deep }))
   );
   server.registerTool(
     "test_plan",
     { description: "Recommend regression tests for changes.", inputSchema: { files: paths.optional() } },
-    async ({ files }) => message(testPlan(root, files))
+    async ({ files }) => message(await testPlan(root, files))
   );
   server.registerTool("snow_app_setup", { description: "Read native Snow App role and hook settings for config-manage." }, async () =>
     message(appSetup(root))
@@ -224,20 +471,44 @@ export function createMcp(root: string, writable = false, browser = false, gates
       }
     }
   );
-  server.registerTool("knowledge_status", { description: "Inspect long-term memory types, confidence, staleness and quarantine state." }, async () => {
-    const s = openStorage(root);
-    try {
-      const memories = new KnowledgeLifecycleManager().queryMemories(s, {
-        includePending: true,
-        includeStale: true,
-        includeQuarantined: true,
-        limit: 100,
-      });
-      return message({ total: memories.length, memories });
-    } finally {
-      s.close();
+  server.registerTool(
+    "knowledge_status",
+    {
+      description: "Inspect long-term memory types, confidence, staleness and quarantine state (supports summary and pagination).",
+      inputSchema: {
+        summary: z.boolean().default(false),
+        offset: positive.default(0),
+        limit: limitParam.default(25),
+      },
+    },
+    async ({ summary, offset, limit }) => {
+      const s = openStorage(root);
+      try {
+        const allMemories = new KnowledgeLifecycleManager().queryMemories(s, {
+          includePending: true,
+          includeStale: true,
+          includeQuarantined: true,
+          limit: 500,
+        });
+        if (summary) {
+          const byStatus: Record<string, number> = {};
+          for (const m of allMemories) {
+            byStatus[m.status] = (byStatus[m.status] ?? 0) + 1;
+          }
+          return message({ total: allMemories.length, summary: true, byStatus });
+        }
+        return message({
+          total: allMemories.length,
+          offset,
+          limit,
+          hasMore: offset + limit < allMemories.length,
+          memories: allMemories.slice(offset, offset + limit),
+        });
+      } finally {
+        s.close();
+      }
     }
-  });
+  );
   server.registerTool("evolve_status", { description: "Inspect 25-dimension evolution metrics, efficiency, active canaries and goals." }, async () => {
     const s = openStorage(root);
     try {
@@ -280,53 +551,52 @@ export function createMcp(root: string, writable = false, browser = false, gates
   });
 
   // Policy-guarded write tools (require --allow-write)
-  server.registerTool(
-    "queue_enqueue",
-    {
-      description: "Enqueue a prioritized autonomous task into the persistent queue.",
-      inputSchema: {
-        goal: input,
-        priority: z.number().int().min(1).max(1000).default(100),
-        mode: z.enum(["manual", "assisted", "autonomous", "continuous"]).default("autonomous"),
+  if (writable) {
+    server.registerTool(
+      "queue_enqueue",
+      {
+        description: "Enqueue a prioritized autonomous task into the persistent queue.",
+        inputSchema: {
+          goal: input,
+          priority: z.number().int().min(1).max(1000).default(100),
+          mode: z.enum(["manual", "assisted", "autonomous", "continuous"]).default("autonomous"),
+        },
       },
-    },
-    async ({ goal, priority, mode }) => {
-      guarded();
+      async ({ goal, priority, mode }) => {
+        const s = openStorage(root);
+        try {
+          return message(new PersistentTaskQueue().enqueue(s, { goal, priority, mode, trigger: "mcp" }));
+        } finally {
+          s.close();
+        }
+      }
+    );
+    server.registerTool("autonomy_once", { description: "Run one bounded autonomous feedback, learning and maintenance cycle." }, async () => {
       const s = openStorage(root);
       try {
-        return message(new PersistentTaskQueue().enqueue(s, { goal, priority, mode, trigger: "mcp" }));
+        return message(new AutonomyCoordinator().runCycle(s, { applySkills: false }));
       } finally {
         s.close();
       }
-    }
-  );
-  server.registerTool("autonomy_once", { description: "Run one bounded autonomous feedback, learning and maintenance cycle." }, async () => {
-    guarded();
-    const s = openStorage(root);
-    try {
-      return message(new AutonomyCoordinator().runCycle(s, { applySkills: false }));
-    } finally {
-      s.close();
-    }
-  });
-  server.registerTool(
-    "evolve_rollback",
-    { description: "Roll back a promoted version to its previous snapshot within policy.", inputSchema: { versionId: input, reason: input } },
-    async ({ versionId, reason }) => {
-      guarded();
-      const s = openStorage(root);
-      try {
-        const verdict = new PolicyEngine(root).evaluate(
-          { actor: "mcp", origin: "user_goal", action: "rollback", projectDir: root, target: versionId },
-          s
-        );
-        if (!verdict.allowed) throw new Error(verdict.reason);
-        return message(new PromotionManager().rollback(s, versionId, reason));
-      } finally {
-        s.close();
+    });
+    server.registerTool(
+      "evolve_rollback",
+      { description: "Roll back a promoted version to its previous snapshot within policy.", inputSchema: { versionId: input, reason: input } },
+      async ({ versionId, reason }) => {
+        const s = openStorage(root);
+        try {
+          const verdict = new PolicyEngine(root).evaluate(
+            { actor: "mcp", origin: "user_goal", action: "rollback", projectDir: root, target: versionId },
+            s
+          );
+          if (!verdict.allowed) throw new Error(verdict.reason);
+          return message(new PromotionManager().rollback(s, versionId, reason));
+        } finally {
+          s.close();
+        }
       }
-    }
-  );
+    );
+  }
 
   return server;
 }

@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { domain, resolvedGraph } from "../dist/knowledge/business.js";
+import { domain, ensureSyncedCodeGraph } from "../dist/knowledge/business.js";
 import { health } from "../dist/health.js";
 import { git, readData } from "./project-files.mjs";
 
@@ -112,23 +112,28 @@ export function businessGraph(root) {
   return { ok: true, nodes: [...nodes.values()], edges, fingerprint: model.fingerprint, warnings: model.warnings };
 }
 
-export function debt(root, { days = 30, record = false } = {}) {
+export async function debt(root, { days = 30, record = false } = {}) {
   check(Number.isInteger(days) && days >= 1 && days <= 3650, "days must be 1–3650");
   const previous = readData(root, ".agents/state/health.json", { samples: [] }).samples.filter(s => s.deep);
-  const result = health(root, { deep: true, record });
+  const result = await health(root, { deep: true, record });
   const model = domain(root);
-  const graph = resolvedGraph(root, model.fingerprint);
+  const graphHandle = await ensureSyncedCodeGraph(root, model.fingerprint);
   const history = git(root, "log", "--format=", "--no-merges", "--relative", "--name-only", "-z",
     "--since=" + days + " days ago", "--", ".");
   const touches = new Map();
   for (const file of history?.split("\0") ?? []) touches.set(file, (touches.get(file) ?? 0) + 1);
   const callers = new Map();
-  for (const { from, to } of graph.edges) {
-    if (from === to) continue;
-    if (!callers.has(to)) callers.set(to, new Set());
-    callers.get(to).add(from);
+  const files = new Set();
+  try {
+    for (const f of graphHandle.queries.getAllFiles()) files.add(f.path);
+    for (const link of graphHandle.queries.getEdgesBetweenFiles()) {
+      if (link.sourceFile === link.targetFile) continue;
+      if (!callers.has(link.targetFile)) callers.set(link.targetFile, new Set());
+      callers.get(link.targetFile).add(link.sourceFile);
+    }
+  } finally {
+    graphHandle.close();
   }
-  const files = new Set(graph.nodes.map(n => n.path));
   const groups = new Map();
   const counts = new Map();
   for (const { path, severity, rule } of result.findings) {
@@ -151,10 +156,10 @@ export function debt(root, { days = 30, record = false } = {}) {
   return { ok: result.ok, days, gitAvailable: history !== null, priority, errors: result.errors,
     warnings: result.warnings, byRule: Object.fromEntries(counts), delta,
     history: previous.map(({ at, head, errors, warnings, byRule }) => ({ at, head, errors, warnings, byRule })),
-    incomplete: graph.warnings, recorded: result.trend };
+    incomplete: graphHandle.warnings, recorded: result.trend };
 }
 
-export function runGovernance(args) {
+export async function runGovernance(args) {
   const { positionals: [action, ...extra], values } = parseArgs({ args, allowPositionals: true, options: {
     project: { type: "string" }, events: { type: "string" }, days: { type: "string" },
     json: { type: "boolean" }, record: { type: "boolean" }, help: { type: "boolean", short: "h" },
@@ -165,7 +170,7 @@ export function runGovernance(args) {
   check(action === "debt" || (!values.record && values.days === undefined), "use --days and --record with debt");
   const root = realpathSync(values.project ?? ".");
   const result = action === "graph" ? businessGraph(root) : action === "check" ? verifyEvents(root, values.events)
-    : debt(root, { days: Number(values.days ?? 30), record: values.record });
+    : await debt(root, { days: Number(values.days ?? 30), record: values.record });
   console.log(JSON.stringify(result, null, values.json ? 0 : 2));
   if (!result.ok) process.exitCode = 1;
 }

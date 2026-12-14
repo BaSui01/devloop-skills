@@ -4,7 +4,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { analyzeProject } from "./context.mjs";
+import { analyzeProject } from "../dist/context/project-context.js";
 import { executeTask } from "./tasks.mjs";
 import { withRunLock } from "./tasks-state.mjs";
 import { delegate, routing } from "./team.mjs";
@@ -135,7 +135,7 @@ function checkInputs({ project, check }) {
   return hash.digest("hex");
 }
 
-export function runAgent(args, launch = invoke) {
+export async function runAgent(args, launch = invoke) {
   if (!args.length || ["-h", "--help"].includes(args[0])) return console.log(help);
   let opts = options(args);
   const existing = opts.resume && executeTask(["status", "--project", opts.project]).task;
@@ -157,8 +157,8 @@ export function runAgent(args, launch = invoke) {
     console.log("After the App edits, run task check -- with this exact command:", JSON.stringify(opts.check));
     return { task, pending: true };
   }
-  return withRunLock(opts.project, () => {
-    if (!opts.queue) return dispatch(opts, launch);
+  return withRunLock(opts.project, async () => {
+    if (!opts.queue) return await dispatch(opts, launch);
     let result = executeTask(["status", "--project", opts.project]);
     for (let n = 0; n < Number(opts.queue); n++) {
       const active = result.task;
@@ -166,7 +166,7 @@ export function runAgent(args, launch = invoke) {
         if (!n) throw new Error("Start a continuous task before running its queue.");
         break;
       }
-      result = dispatch(selectRoute(input, active), launch);
+      result = await dispatch(selectRoute(input, active), launch);
       if (result.task?.id === active.id) break;
     }
     console.log(result.next);
@@ -174,7 +174,7 @@ export function runAgent(args, launch = invoke) {
   });
 }
 
-function dispatch(opts, launch) {
+async function dispatch(opts, launch) {
   const task = (action, ...rest) => executeTask([action, "--project", opts.project, ...rest]);
   const repeated = (key, list) => list.flatMap((value) => [key, value]);
   let { task: current } = opts.resume ? task("resume") : task("start", opts.goal, "--budget", opts.budget ?? "3",
@@ -193,7 +193,7 @@ function dispatch(opts, launch) {
     analyzeProject(opts.project);
     const retry = current.phase === "diagnose";
     const {skills,maxTokens} = strategy(opts.project,current.goal,current.scope);
-    const context = buildContext(opts.project, current.goal, {scope:current.scope, maxTokens});
+    const context = await buildContext(opts.project, current.goal, {scope:current.scope, maxTokens});
     const record = {skills,maxTokens,attempt:current.attempts+1, fingerprint:context.fingerprint,
       files:[...context.files.map(f=>f.path),...context.tests,...context.peers],
       memory:context.memory.map(m=>m.id), estimatedTokens:context.estimatedTokens};
@@ -203,7 +203,7 @@ function dispatch(opts, launch) {
     let response;
     try {
       const before = checkInputs({ ...opts, project: checkout.project });
-      const run = (member, prior) => runtime.dispatch(member, (remaining) => {
+      const run = (member, prior) => runtime.dispatch(member, async (remaining) => {
         const { brief } = task("brief", member.role);
         const prompt = [
           "You are the " + member.role + " in a bounded DevLoop run. The parent owns task state. Do not run DevLoop commands or edit .agents, approval settings, or the verification script.",
@@ -224,7 +224,7 @@ function dispatch(opts, launch) {
         console.log(`[${member.host}/${member.role}] attempt ${current.attempts + 1}/${current.budget}`);
         const invocation = { ...opts, ...member, project: checkout.project, timeout: Math.min(opts.timeout, remaining) };
         const tStarted = Date.now();
-        const output = launch(invocation, prompt);
+        const output = await launch(invocation, prompt);
         const tDur = Date.now() - tStarted;
         if (checkInputs(invocation) !== before) throw new Error("Check inputs changed during dispatch. Review the diff before resuming.");
         checkout.validate(member.readOnly);
@@ -243,8 +243,8 @@ function dispatch(opts, launch) {
         return parsed;
       });
       const group = { plan, session, run, root: opts.project, id: current.id, attempt: current.attempts + 1 };
-      response = delegate({ ...group, stage: "build" }).at(-1);
-      delegate({ ...group, stage: "review" });
+      response = (await delegate({ ...group, stage: "build" })).at(-1);
+      await delegate({ ...group, stage: "review" });
       const latest = task("status").task;
       if (latest?.id !== current.id || latest.phase !== current.phase || latest.attempts !== current.attempts) {
         throw new Error("Task changed during dispatch. Review task status.");

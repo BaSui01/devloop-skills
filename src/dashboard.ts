@@ -12,7 +12,8 @@ import { MetaEvolutionEngine } from "./meta-evolution/engine.js";
 import { PolicyEngine } from "./governance/policy-engine.js";
 import { RecoveryKernel } from "./recovery/kernel.js";
 import { DaemonServiceManager } from "./runtime/service-manager.js";
-import { openStorage, resolveProjectDbPath } from "./storage/store.js";
+import { GraphQueries } from "./storage/graph-queries.js";
+import { openReadOnlyCodeDbIfReady, openStorage, resolveProjectDbPath } from "./storage/store.js";
 import type {
   DashboardData,
   EvolutionGroup,
@@ -87,37 +88,59 @@ function checkpoint(value: unknown): TaskCheckpoint | null {
 }
 
 function graphView(root: string, source: Row, problems: string[]) {
-  let graph: Row = {};
-  try {
-    const path = projectPath(root, ".agents/state/graph.json");
-    const stat = lstatSync(path, { throwIfNoEntry: false });
-    if (stat) {
-      if (!stat.isFile() || stat.size > 96 * 1024 * 1024) throw new Error();
-      graph = row(JSON.parse(readFileSync(path, "utf8")));
-    }
-  } catch {
-    problems.push("图谱不可用，请运行 devloop-skills graph");
-  }
-  const nodes = list(graph.nodes).map((node) => clean(row(node).path)).filter(shown);
   const indexed = Object.keys(row(source.files)).filter(shown);
-  const files = nodes.length ? nodes : indexed;
-  const ids = new Map(files.map((name, id) => [name, id]));
+  let files: string[] = indexed;
   const related = new Map<string, [number, number, number, string, number | null]>();
-  for (const edge of list(graph.edges)) {
-    const item = row(edge);
-    const a = ids.get(clean(item.from));
-    const b = ids.get(clean(item.to));
-    if (a === undefined || b === undefined || a === b) continue;
-    const key = a + "-" + b;
-    const pair = related.get(key);
-    if (pair) pair[2]++;
-    else if (related.size < 30000) related.set(key, [a, b, 1, clean(item.kind), number(item.line)]);
-    else {
-      problems.push("图中只显示前 30,000 组依赖");
-      break;
+  let edges = 0;
+  let symbols = 0;
+  let available = false;
+  const warnings: string[] = [];
+  let graphFingerprint = "";
+
+  const ro = openReadOnlyCodeDbIfReady(root);
+  if (!ro) {
+    problems.push("图谱不可用，请运行 devloop-skills graph");
+  } else {
+    try {
+      const queries = new GraphQueries(ro.db);
+      const fileRows = queries.getAllFiles();
+      const stats = queries.getGraphSummaryStats();
+      available = fileRows.length > 0;
+      edges = stats.edgesCount;
+      symbols = stats.nodesCount;
+      graphFingerprint = stats.fingerprint ?? "";
+      const graphFiles = fileRows.map((f) => clean(f.path)).filter(shown);
+      if (graphFiles.length > 0) files = graphFiles;
+
+      const ids = new Map(files.map((name, id) => [name, id]));
+      for (const link of queries.getEdgesBetweenFiles()) {
+        const a = ids.get(clean(link.sourceFile));
+        const b = ids.get(clean(link.targetFile));
+        if (a === undefined || b === undefined || a === b) continue;
+        const key = `${a}-${b}`;
+        const existing = related.get(key);
+        if (existing) {
+          existing[2] += link.count;
+        } else if (related.size < 30000) {
+          related.set(key, [a, b, link.count, clean(link.kind), link.sampleLine]);
+        } else {
+          problems.push("图中只显示前 30,000 组依赖");
+          break;
+        }
+      }
+      for (const f of fileRows) {
+        for (const err of f.errors) {
+          if (warnings.length < 30) warnings.push(`${f.path}: ${err.message}`);
+        }
+      }
+    } catch {
+      problems.push("图谱不可用，请运行 devloop-skills graph");
+    } finally {
+      ro.close();
     }
   }
-  if (graph.fingerprint && source.fingerprint && graph.fingerprint !== source.fingerprint) {
+
+  if (graphFingerprint && source.fingerprint && graphFingerprint !== source.fingerprint) {
     problems.push("图谱与项目索引版本不同，请执行 devloop-skills watch --once");
   }
   const tokens = new Set<string>();
@@ -136,16 +159,20 @@ function graphView(root: string, source: Row, problems: string[]) {
       }
     }
   }
+  for (const s of list(row(source.summary).stack)) {
+    const name = clean(s);
+    if (name && stack.size < 500) stack.add(name);
+  }
   return {
     files,
     links: [...related.values()],
-    edges: list(graph.edges).length,
-    symbols: list(graph.symbols).length,
-    available: Array.isArray(graph.nodes),
+    edges,
+    symbols,
+    available,
     tokens: [...tokens],
     components: [...components],
     stack: [...stack],
-    warnings: strings(graph.warnings),
+    warnings,
   };
 }
 

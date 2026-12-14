@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import ts from "typescript";
-import { scan } from "../scripts/context/sources.mjs";
-import { extract } from "../scripts/context/evidence.mjs";
+import { scan } from "./extraction/scanner.js";
+import { extract } from "./context/evidence.js";
 import { projectPath } from "../scripts/project-files.mjs";
 import { inspectVisual } from "../scripts/visual.mjs";
 
@@ -29,7 +29,7 @@ export function designCatalog(root: string) {
     if (!/\.(?:[jt]sx?|css|scss|less|vue|svelte|html|astro)$/i.test(file)) return {};
     const facts = extract(file, text, partial);
     if (facts.legacy || facts.tests) return {};
-    if (partial) warnings.push(file + ": truncated at 256 KiB");
+    if (partial) warnings.push(file + ": exceeded 4 MiB limit");
     if (facts.styles || facts.pages) references.add(file);
     for (const [value, line] of facts.tokens ?? []) tokens.push({ file, line, value });
     for (const [value, line] of facts.media ?? []) layout.push({ file, line, value });

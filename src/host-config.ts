@@ -94,7 +94,7 @@ export function installMcp(root:string, target:string, writable=false, dry=false
     } else {
       if (!["snow-cli","antigravity","json"].includes(host)) throw new Error("Unknown MCP target "+host);
       file=host==="snow-cli"?".snow/settings.json":host==="antigravity"?".agents/devloop-antigravity-mcp.json":".mcp.json";
-      const data=readData(root,file,{});
+      const data=readData<{ mcpServers?: Record<string, unknown> }>(root,file,{});
       if (!data || typeof data!=="object" || Array.isArray(data)) throw new Error("Invalid "+file);
       data.mcpServers ??= {};
       if (typeof data.mcpServers!=="object" || Array.isArray(data.mcpServers)) throw new Error("Invalid servers in "+file);

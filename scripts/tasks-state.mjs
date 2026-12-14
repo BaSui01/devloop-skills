@@ -4,7 +4,7 @@ import {
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { directoryRules, ignored } from "./context/sources.mjs";
+import { directoryRules, ignored } from "../dist/extraction/scanner.js";
 import { syncTaskStateToSqlite } from "../dist/storage/sync-bridge.js";
 
 const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
@@ -79,7 +79,7 @@ function stateDirectory(project, write) {
 
 // A host can be running between task transitions. Keep a separate writer lease
 // for the whole dispatch, while still allowing task status and review.
-export function withRunLock(project, fn) {
+export async function withRunLock(project, fn) {
   const dir = stateDirectory(project, true);
   const lock = join(dir, ".run.lock");
   try {
@@ -89,7 +89,7 @@ export function withRunLock(project, fn) {
     throw new Error("Another run holds " + lock + ". Confirm the writer stopped before removing a stale lock.");
   }
   try {
-    return fn();
+    return await fn();
   } finally {
     if (stateDirectory(project, false) === dir) rmSync(lock, { force: true });
   }

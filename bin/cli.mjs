@@ -4,7 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { analyzeProject, inspectContext } from "../scripts/context.mjs";
+import { analyzeProject, inspectContext } from "../dist/context/project-context.js";
 import { activateHosts } from "../scripts/activate.mjs";
 import { selectAdapters } from "../scripts/adapters/index.mjs";
 import {
@@ -370,6 +370,11 @@ async function main() {
     parallel: ["parallel", "runParallel"], audit: ["health", "runHealth"],
     components: ["design", "runDesign", true], test: ["testing", "runTesting", true],
     "test-plan": ["testing", "runTesting", true],
+    graph: ["graph/cli", "runGraph", true], impact: ["graph/cli", "runGraph", true],
+    explore: ["graph/cli", "runGraph", true], search: ["graph/cli", "runGraph", true],
+    node: ["graph/cli", "runGraph", true], callers: ["graph/cli", "runGraph", true],
+    callees: ["graph/cli", "runGraph", true], cycles: ["graph/cli", "runGraph", true],
+    watch: ["sync/workspace-refresh", "runWatch"],
   };
   for (const command of ["context", "domain", "contracts", "trace", "flow", "learn"]) {
     core[command] = ["knowledge/index", "runKnowledge", true];
@@ -382,9 +387,8 @@ async function main() {
     return (await import(`../dist/${file}.js`))[fn](keep ? args : args.slice(1));
   }
   const handlers = {
-    graph: ["graph", "runGraph"], impact: ["graph", "runGraph"],
     visual: ["visual", "runVisual"], activate: ["activate", "runActivate"],
-    memory: ["memory", "runMemory"], watch: ["watch", "runWatch"],
+    memory: ["memory", "runMemory"],
     matrix: ["matrix","runMatrix"],
     governance: ["governance","runGovernance"],
     suite: ["suite", "runSuite"], evolve: ["evolution", "runEvolution"],
@@ -394,7 +398,7 @@ async function main() {
   if (Object.hasOwn(handlers, args[0])) {
     const [file, handler] = handlers[args[0]];
     const module = await import(`../scripts/${file}.mjs`);
-    return module[handler](file === "graph" ? args : args.slice(1));
+    return module[handler](args.slice(1));
   }
   if (args[0] === "task") {
     const { runTask, taskHelp } = await import("../scripts/tasks.mjs");

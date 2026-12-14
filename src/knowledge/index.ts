@@ -4,14 +4,15 @@ import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { memoryBrief } from "../../scripts/memory.mjs";
 import { KnowledgeLifecycleManager } from "../learning/knowledge-lifecycle.js";
+import { isTestFile } from "../search/query-utils.js";
 import { openStorage, resolveProjectDbPath } from "../storage/store.js";
-import { contracts, domain, inventory, resolvedGraph, trace } from "./business.js";
+import { contracts, domain, ensureSyncedCodeGraph, inventory, trace } from "./business.js";
 import { learn } from "./learning.js";
 import { rank, scopePath, terms, under } from "./rank.js";
 
 export { contracts, domain, trace, learn };
 
-export function buildContext(root: string, goal: string, options: { maxTokens?: number; scope?: string[] } = {}) {
+export async function buildContext(root: string, goal: string, options: { maxTokens?: number; scope?: string[] } = {}) {
   const maxTokens = options.maxTokens ?? 4000;
   if (!Number.isInteger(maxTokens) || maxTokens < 256 || maxTokens > 100000) throw new Error("Use 256–100000 tokens");
   if (!goal.trim()) throw new Error("Supply a task goal");
@@ -22,11 +23,27 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
     // The bounded excerpt participates only in ranking and never leaves this process.
     documents.push({ path, content: source.slice(0, 18000) });
   });
-  const graph = resolvedGraph(root, model.fingerprint);
+  const graphHandle = await ensureSyncedCodeGraph(root, model.fingerprint);
   const byPath = new Map<string, Map<string, number>>();
-  for (const symbol of graph.symbols) {
-    if (!byPath.has(symbol.file)) byPath.set(symbol.file, new Map());
-    byPath.get(symbol.file)!.set(symbol.name, symbol.line);
+  const testPaths = new Set<string>();
+  const fileEdges: { from: string; to: string }[] = [];
+  try {
+    for (const sym of graphHandle.queries.getAllNonFileSymbolNamesByFile()) {
+      let fileMap = byPath.get(sym.filePath);
+      if (!fileMap) {
+        fileMap = new Map();
+        byPath.set(sym.filePath, fileMap);
+      }
+      fileMap.set(sym.name, sym.startLine);
+    }
+    for (const f of graphHandle.queries.getAllFiles()) {
+      if (isTestFile(f.path)) testPaths.add(f.path);
+    }
+    for (const link of graphHandle.queries.getEdgesBetweenFiles()) {
+      fileEdges.push({ from: link.sourceFile, to: link.targetFile });
+    }
+  } finally {
+    graphHandle.close();
   }
   const active = new Set(documents.map((d) => d.path));
   const ranked = rank(documents, goal, ({ path, content }) =>
@@ -49,7 +66,7 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
   // One hop per pair. Multiple references in a large generated file should
   // not outweigh a maintained implementation with a single real call.
   const counted = new Set<string>();
-  for (const e of graph.edges) {
+  for (const e of fileEdges) {
     const [from, path] = seeds.has(e.from) ? [e.from, e.to] : [e.to, e.from];
     if (!seeds.has(from) || path === from || !active.has(path) || counted.has(from + "\0" + path)) continue;
     counted.add(from + "\0" + path);
@@ -57,7 +74,6 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
     const bump = Math.min(10, (scores.get(from)?.total ?? 0) * 0.25);
     scores.set(path, { total: (original?.total ?? 0) + bump, reason: original?.reason ?? "linked to " + from });
   }
-  const testPaths = new Set(graph.nodes.filter((node) => node.test).map((node) => node.path));
   const result = {
     fingerprint: model.fingerprint, estimatedTokens: 0, truncated: false,
     files: [] as { path: string; reason: string; score: number; symbols: {name: string; line: number}[] }[],
@@ -111,7 +127,7 @@ export function buildContext(root: string, goal: string, options: { maxTokens?: 
       if (/(test|check|lint|build|guard|verif|validate)/i.test(value) && result.commands.length < 12) take(result.commands, file + " → " + value);
     }
   }
-  for (const warning of [...graph.warnings, ...model.warnings].slice(0, 5)) take(result.warnings, warning);
+  for (const warning of [...graphHandle.warnings, ...model.warnings].slice(0, 5)) take(result.warnings, warning);
   for (const [path, { total, reason }] of sorted.slice(0, 40)) {
     if (!included.has(path) && !testPaths.has(path)) take(result.files, { path, reason, score: +total.toFixed(3), symbols: [] });
   }
@@ -128,7 +144,7 @@ export const knowledgeHelp = [
   "All commands support --project DIR and --json",
 ].join("\n");
 
-export function runKnowledge(argv: string[]) {
+export async function runKnowledge(argv: string[]) {
   const [command, ...args] = argv;
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     project: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" },
@@ -140,12 +156,12 @@ export function runKnowledge(argv: string[]) {
   const query = positionals.join(" ");
   let result: unknown;
   switch (command) {
-    case "context": result = buildContext(root, query, {
+    case "context": result = await buildContext(root, query, {
       maxTokens: values["max-tokens"] === undefined ? undefined : Number(values["max-tokens"]), scope: values.scope,
     }); break;
     case "domain": result = domain(root); break;
     case "contracts": result = contracts(root); break;
-    case "trace": case "flow": result = trace(root, query); break;
+    case "trace": case "flow": result = await trace(root, query); break;
     case "learn": result = learn(root, positionals[0] ?? "list", positionals.slice(1).join(" "), values); break;
     default: throw new Error(knowledgeHelp);
   }

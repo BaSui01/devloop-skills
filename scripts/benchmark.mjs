@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { repoRoot } from "./sync-skills.mjs";
-import { analyzeProject, inspectContext } from "./context.mjs";
+import { analyzeProject, inspectContext } from "../dist/context/project-context.js";
 import { executeTask } from "./tasks.mjs";
 
 export const benchmarkHelp = `Usage: devloop-skills benchmark [--case ID] [--json]

@@ -44,7 +44,7 @@ function positive(value: unknown, key: string, max: number, whole = true): numbe
 
 // Project policy may lower the caller's caps but cannot raise them.
 export function limitsFor(project: string, flags: Record<string, string>, attempts: number, roles: number): Limits {
-  const policy = readData(project, ".agents/rules/execution-policy.json", {});
+  const policy = readData<Record<string, unknown>>(project, ".agents/rules/execution-policy.json", {});
   if (policy === null || typeof policy !== "object" || Array.isArray(policy)) throw new Error("Invalid execution policy");
   const maxCalls = Math.min(positive(flags["max-calls"] ?? Math.min(attempts * roles, 500), "max-calls", 500),
     positive(policy.maxCalls ?? 500, "maxCalls", 500));
@@ -61,8 +61,8 @@ export function limitsFor(project: string, flags: Record<string, string>, attemp
     if (!/^[a-z][a-z-]+$/.test(key)) throw new Error("Invalid role in policy");
     perRole[key] = positive(value, "perRole", 500);
   }
-  if (!Array.isArray(policy.protectedFiles ?? [])) throw new Error("Expected protectedFiles array");
-  const protectedFiles = (policy.protectedFiles ?? []).map((s: string) => checkRelative(s));
+  if (policy.protectedFiles !== undefined && !Array.isArray(policy.protectedFiles)) throw new Error("Expected protectedFiles array");
+  const protectedFiles = (Array.isArray(policy.protectedFiles) ? policy.protectedFiles : []).map((s) => checkRelative(s));
   return { maxCalls, maxSeconds, maxUsd, costPerCallUsd, perRole, protectedFiles };
 }
 
@@ -126,11 +126,11 @@ export function execution(project: string, task: Task, limits: Limits, check: st
     usage,
     remaining: () => clock(usage),
     persistChanges: save,
-    dispatch<T>(member: Member, launch: (seconds: number) => T): T {
+    async dispatch<T>(member: Member, launch: (seconds: number) => Promise<T> | T): Promise<T> {
       const seconds = reserve(member);
       const event = usage.events[usage.events.length - 1];
       try {
-        const result = launch(seconds);
+        const result = await launch(seconds);
         clock(usage);
         event.result = "ready";
         if (!member.readOnly) {

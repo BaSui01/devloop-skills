@@ -3,14 +3,7 @@ import { resolve } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { git, projectPath } from "../scripts/project-files.mjs";
 
-export interface Edge { from:string; to:string; line:number; kind:string; symbol?:string; caller?:string }
-export interface Graph {
-  nodes:{path:string;hash:string;test:boolean}[];
-  symbols:{name:string;file:string;kind:string;line:number;exported:boolean}[];
-  edges:Edge[];
-  warnings:string[];
-  fingerprint:string;
-}
+export type { CodeEdge, CodeFileRecord, CodeNode } from "./extraction/types.js";
 export function argumentsFor(args:string[], options:NonNullable<ParseArgsConfig["options"]> = {}) {
   const parsed = parseArgs({args, allowPositionals:true, options:{
     project:{type:"string"}, json:{type:"boolean"}, help:{type:"boolean", short:"h"}, ...options,

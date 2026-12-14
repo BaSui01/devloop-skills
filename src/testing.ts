@@ -3,11 +3,14 @@ import { parseArgs } from "node:util";
 import { dirname, join, posix } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { buildGraph, impact, readGraph } from "../scripts/graph.mjs";
+import { openCodeGraph } from "./codegraph.js";
+import { computeImpactReport } from "./graph/impact.js";
+import { isTestFile } from "./search/query-utils.js";
+import { GraphQueries } from "./storage/graph-queries.js";
+import { openReadOnlyCodeDbIfReady } from "./storage/store.js";
 import { git, projectPath, readData, saveData } from "../scripts/project-files.mjs";
 import { evidenceFile } from "../scripts/tasks-state.mjs";
 import { scopePath } from "./knowledge/rank.js";
-import type { Graph } from "./knowledge/business.js";
 
 type Selection = { file: string; tests: string[] };
 type Runner = "node" | "go" | "unittest" | "unsupported";
@@ -30,30 +33,69 @@ function kind(path: string, root: string): Runner {
   return "unsupported";
 }
 
-// Resolve test selection using both snapshots. Deleting an import must not
-// erase the old edge before the caller has had an opportunity to run tests.
-export function testPlan(root: string, files: string[] = [], regression = false) {
-  const graph = buildGraph(root) as Graph;
-  const previous: Graph | null = readGraph(root);
-  const all = new Set(graph.nodes.filter((node) => node.test || /(?:^|\/)test_[^/]+\.py$/.test(node.path)).map((node) => node.path));
+// Resolve test selection using both previous and current SQLite graph snapshots.
+// Deleting an import must not erase the old edge before the caller runs tests.
+export async function testPlan(root: string, files: string[] = [], regression = false) {
   const changed = [...new Set(files.length ? files.map(scopePath) : changes(root))];
-  const coverage: Selection[] = [];
-  const selected = new Set<string>(regression ? all : []);
-  for (const file of changed) {
-    const linked = new Set<string>(all.has(file) ? [file] : []);
-    for (const snapshot of [graph, previous]) {
-      if (!snapshot || !snapshot.nodes.some((n) => n.path === file)) continue;
-      for (const consumer of impact(snapshot, file).affected) if (all.has(consumer)) linked.add(consumer);
+  const preLinked = new Map<string, Set<string>>();
+
+  const prevRo = openReadOnlyCodeDbIfReady(root);
+  if (prevRo) {
+    try {
+      const prevQueries = new GraphQueries(prevRo.db);
+      for (const file of changed) {
+        const rep = computeImpactReport(prevQueries, root, file);
+        const set = new Set<string>();
+        for (const t of rep.tests) set.add(t);
+        preLinked.set(file, set);
+      }
+    } finally {
+      prevRo.close();
     }
-    for (const path of linked) selected.add(path);
-    coverage.push({ file, tests: [...linked] });
   }
+
+  const syncRes = await openCodeGraph(root).sync();
+  const all = new Set<string>();
+  const coverage: Selection[] = [];
+  const selected = new Set<string>();
+
+  const curRo = openReadOnlyCodeDbIfReady(root);
+  try {
+    if (curRo) {
+      const queries = new GraphQueries(curRo.db);
+      for (const f of queries.getAllFiles()) {
+        if (isTestFile(f.path)) all.add(f.path);
+      }
+      if (regression) {
+        for (const t of all) selected.add(t);
+      }
+      for (const file of changed) {
+        const linked = new Set<string>(all.has(file) ? [file] : []);
+        for (const prevTest of preLinked.get(file) ?? []) {
+          if (all.has(prevTest)) linked.add(prevTest);
+        }
+        for (const t of computeImpactReport(queries, root, file).tests) {
+          if (all.has(t)) linked.add(t);
+        }
+        for (const path of linked) selected.add(path);
+        coverage.push({ file, tests: [...linked] });
+      }
+    }
+  } finally {
+    curRo?.close();
+  }
+
   const tests = [...selected].sort();
   const runners = tests.map((path) => ({ path, runner: kind(path, root) }));
   return {
-    mode: regression ? "regression" : "affected", changed, tests, runners, coverage,
+    mode: regression ? "regression" : "affected",
+    changed,
+    tests,
+    runners,
+    coverage,
     uncovered: coverage.filter((entry) => !entry.tests.length).map((entry) => entry.file),
-    warnings: graph.warnings, fingerprint: graph.fingerprint,
+    warnings: syncRes.warnings,
+    fingerprint: syncRes.fingerprint,
   };
 }
 
@@ -115,8 +157,8 @@ function passedCount(runner: Runner, output: string) {
   return total - Number(/skipped=(\d+)/.exec(output)?.[1] ?? 0);
 }
 
-export function runSelectedTests(root: string, files: string[], regression: boolean) {
-  const plan = testPlan(root, files, regression);
+export async function runSelectedTests(root: string, files: string[], regression: boolean) {
+  const plan = await testPlan(root, files, regression);
   const history = ".agents/state/regression.json";
   const prev = readData(root, history, null);
   const suite = createHash("sha256").update(JSON.stringify(plan.tests.map((t) => evidenceFile(root, t)))).digest("hex");
@@ -147,7 +189,7 @@ export function runSelectedTests(root: string, files: string[], regression: bool
   if (!checks.length || (!regression && plan.uncovered.length) || checks.some((c) => c.status === "NOT_VERIFIED")) status = "NOT_VERIFIED";
   if (checks.some((c) => c.status === "BLOCKED")) status = "BLOCKED";
   if (checks.some((c) => c.status === "FAILED")) status = "FAILED";
-  if (buildGraph(root).fingerprint !== plan.fingerprint) status = "STALE";
+  if ((await openCodeGraph(root).sync()).fingerprint !== plan.fingerprint) status = "STALE";
   const previous = prev?.suite === suite ? { status: prev.status, fingerprint: prev.fingerprint } : null;
   const report = { ...plan, suite, checks, status, previous,
     recovered: previous?.status === "FAILED" && previous.fingerprint !== plan.fingerprint && status === "PASSED" };
@@ -163,7 +205,7 @@ export const testingHelp = [
   "Plan first. Execution runs selected local Node, Go and Python unittest files with normal user permissions.",
 ].join("\n");
 
-export function runTesting(argv: string[]) {
+export async function runTesting(argv: string[]) {
   const [action, ...args] = argv;
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     project: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" },
@@ -173,11 +215,11 @@ export function runTesting(argv: string[]) {
   const root = realpathSync(values.project ?? ".");
   let result;
   const mode = [values.affected, values.regression, values.generate].filter(Boolean).length;
-  if (action === "test-plan" && !mode) result = testPlan(root, positionals);
+  if (action === "test-plan" && !mode) result = await testPlan(root, positionals);
   else if (action === "test" && mode === 1) {
     if (values.generate) result = generateTest(root, values.generate, values.output);
     else {
-      result = runSelectedTests(root, positionals, !!values.regression);
+      result = await runSelectedTests(root, positionals, !!values.regression);
       if (result.status !== "PASSED") process.exitCode = 1;
     }
   } else throw new Error(testingHelp);
