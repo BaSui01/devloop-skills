@@ -1,24 +1,38 @@
 import { createServer } from "node:http";
-import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { projectPath, git, revision, readData } from "../scripts/project-files.mjs";
 import { evolutionReport } from "../scripts/insights.mjs";
 import { recall } from "../scripts/memory.mjs";
+import { executeTask } from "../scripts/tasks.mjs";
+import { AutonomyCoordinator } from "./autonomy/coordinator.js";
 import { BudgetManager } from "./budgeting/manager.js";
+import { loadConfig } from "./core/config.js";
 import { PromotionManager } from "./deployment/manager.js";
+import { listCodingFixtures } from "./evaluation/coding-eval.js";
+import { resolveProjectGates, runTieredGates } from "./execution/tiered-gates.js";
 import { HostAdapterRegistry } from "./host-adapters/registry.js";
 import { MetaEvolutionEngine } from "./meta-evolution/engine.js";
 import { PolicyEngine } from "./governance/policy-engine.js";
 import { RecoveryKernel } from "./recovery/kernel.js";
+import { selectSkillsForStack } from "./routing/skill-catalog.js";
+import { PersistentTaskQueue } from "./runtime/queue.js";
 import { DaemonServiceManager } from "./runtime/service-manager.js";
+import { SelfDevelopmentController } from "./self-development/controller.js";
 import { GraphQueries } from "./storage/graph-queries.js";
 import { openReadOnlyCodeDbIfReady, openStorage, resolveProjectDbPath } from "./storage/store.js";
 import type {
+  ClosedLoopStage,
+  CodingEvalCard,
   DashboardData,
   EvolutionGroup,
   EvolutionMetricKey,
   EvolutionReport,
+  HandoffMemoItem,
+  SkillCatalogCard,
+  SkillsCatalogSummary,
   TaskCheckpoint,
 } from "./dashboard-contract.js";
 
@@ -260,6 +274,159 @@ function evolutionView(root: string, problems: string[]): EvolutionReport | null
     problems.push("无法读取任务统计");
     return null;
   }
+}
+
+const PACKAGE_ROOT = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
+
+function buildSkillsCatalog(
+  stack: string[],
+  usageRows: Array<{ skill_id: unknown; recommended: unknown; actually_used: unknown; outcome: unknown }>
+): SkillsCatalogSummary {
+  const skillsDir = join(PACKAGE_ROOT, "skills");
+  let ids: string[] = [];
+  try {
+    ids = readdirSync(skillsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(skillsDir, d.name, "SKILL.md")))
+      .map((d) => d.name)
+      .sort();
+  } catch {
+    ids = [];
+  }
+
+  const statsMap = new Map<string, { recommended: number; used: number; success: number }>();
+  for (const r of usageRows) {
+    const sid = clean(r.skill_id);
+    if (!sid) continue;
+    const entry = statsMap.get(sid) ?? { recommended: 0, used: 0, success: 0 };
+    if (Number(r.recommended) === 1) entry.recommended += 1;
+    if (Number(r.actually_used) === 1) {
+      entry.used += 1;
+      if (String(r.outcome) === "success") entry.success += 1;
+    }
+    statsMap.set(sid, entry);
+  }
+
+  const tiered = selectSkillsForStack(stack, ids);
+  const toCard = (id: string, tier: "core" | "stack" | "governance", matched: boolean): SkillCatalogCard => {
+    const st = statsMap.get(id) ?? { recommended: 0, used: 0, success: 0 };
+    const scriptsDir = join(skillsDir, id, "scripts");
+    let probeScript: string | null = null;
+    if (existsSync(scriptsDir)) {
+      try {
+        const mjs = readdirSync(scriptsDir).find((f) => f.endsWith(".mjs"));
+        if (mjs) probeScript = `skills/${id}/scripts/${mjs}`;
+      } catch {
+        probeScript = null;
+      }
+    }
+    return {
+      id,
+      tier,
+      matched,
+      recommendedCount: st.recommended,
+      usedCount: st.used,
+      successCount: st.success,
+      hasProbe: probeScript !== null,
+      probeScript,
+    };
+  };
+
+  return {
+    total: ids.length,
+    core: tiered.core.map((id) => toCard(id, "core", true)),
+    stackMatched: tiered.stackMatched.map((id) => toCard(id, "stack", true)),
+    governance: tiered.governance.map((id) => toCard(id, "governance", true)),
+    suppressed: tiered.suppressed.map((id) => toCard(id, "stack", false)),
+  };
+}
+
+function buildHandoffMemos(root: string): HandoffMemoItem[] {
+  const stateDir = join(root, ".agents", "state");
+  if (!existsSync(stateDir)) return [];
+  try {
+    const files = readdirSync(stateDir)
+      .filter((f) => /^handoff-[\w.-]+\.md$/i.test(f))
+      .map((f) => {
+        const full = join(stateDir, f);
+        const st = statSync(full);
+        return { f, full, mtimeMs: st.mtimeMs, mtimeIso: new Date(st.mtimeMs).toISOString() };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, 10);
+
+    return files.map((item) => {
+      let preview = "";
+      try {
+        preview = clean(readFileSync(item.full, "utf8").slice(0, 500));
+      } catch {
+        preview = "";
+      }
+      return {
+        id: item.f.replace(/^handoff-|\.md$/gi, ""),
+        filename: item.f,
+        updatedAt: item.mtimeIso,
+        preview,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+function buildClosedLoopStatus(data: DashboardData): ClosedLoopStage[] {
+  const queued = data.queuedTasks?.filter((q) => ["pending", "running", "retrying"].includes(q.status)).length ?? data.queue.length;
+  const dlq = data.runtime?.deadLetterCount ?? 0;
+  const activeTask = data.current;
+  const gatesCount = data.tieredGates?.length ?? 0;
+  const lastCheck = activeTask?.checks?.at(-1);
+  const usedSkillTotal =
+    (data.skillsCatalog?.core.reduce((s, c) => s + c.usedCount, 0) ?? 0) +
+    (data.skillsCatalog?.stackMatched.reduce((s, c) => s + c.usedCount, 0) ?? 0) +
+    (data.skillsCatalog?.governance.reduce((s, c) => s + c.usedCount, 0) ?? 0);
+  const canaries = data.canaries?.filter((c) => ["active", "expanding"].includes(c.status)).length ?? 0;
+
+  return [
+    {
+      id: "queue",
+      labelZh: "任务入队",
+      labelEn: "Task Queue",
+      state: dlq > 0 ? "warning" : queued > 0 ? "active" : "idle",
+      metric: dlq > 0 ? `${queued} / DLQ ${dlq}` : `${queued}`,
+      page: "tasks",
+    },
+    {
+      id: "agent",
+      labelZh: "隔离执行",
+      labelEn: "Agent Run",
+      state: activeTask?.phase === "diagnose" ? "warning" : activeTask ? "active" : "idle",
+      metric: activeTask ? activeTask.phase : data.runtime?.daemonStatus ?? "idle",
+      page: "agents",
+    },
+    {
+      id: "gates",
+      labelZh: "分级门禁",
+      labelEn: "Tiered Gates",
+      state: lastCheck ? (lastCheck.ok ? "healthy" : "warning") : gatesCount > 0 ? "healthy" : "idle",
+      metric: `${gatesCount} gates`,
+      page: "checks",
+    },
+    {
+      id: "telemetry",
+      labelZh: "Skill 归因",
+      labelEn: "Skill Telemetry",
+      state: usedSkillTotal > 0 ? "healthy" : "idle",
+      metric: `${usedSkillTotal} used`,
+      page: "skills",
+    },
+    {
+      id: "evolution",
+      labelZh: "进化与灰度",
+      labelEn: "Evolution & Canary",
+      state: canaries > 0 ? "active" : (data.experiments?.length ?? 0) > 0 ? "healthy" : "idle",
+      metric: canaries > 0 ? `${canaries} canary` : `${data.experiments?.length ?? 0} exp`,
+      page: "autonomy",
+    },
+  ];
 }
 
 export function dashboardData(
@@ -669,6 +836,30 @@ export function dashboardData(
             createdAt: clean(a.created_at),
           }));
 
+        let skillUsageRows: Array<{ skill_id: unknown; recommended: unknown; actually_used: unknown; outcome: unknown }> = [];
+        try {
+          skillUsageRows = storage.db
+            .prepare("SELECT skill_id, recommended, actually_used, outcome FROM skill_usage WHERE project_id = ?")
+            .all(storage.projectId) as typeof skillUsageRows;
+        } catch {
+          skillUsageRows = [];
+        }
+
+        base.queuedTasks = new PersistentTaskQueue()
+          .list(storage, { limit: 30 })
+          .items.map((qt) => ({
+            id: clean(qt.id),
+            taskId: clean(qt.taskId),
+            goal: clean(qt.goal),
+            status: clean(qt.status),
+            priority: Number(qt.priority ?? 100),
+            retryCount: Number(qt.retryCount ?? 0),
+            maxRetries: Number(qt.maxRetries ?? 3),
+            mode: clean(qt.mode),
+            updatedAt: clean(qt.updatedAt),
+          }));
+
+        base.skillsCatalog = buildSkillsCatalog(graph.stack, skillUsageRows);
         base.recoveries = kernelState.recoveryHistory.slice(-20).reverse().map((r) => ({
           at: clean(r.at),
           failedVersionId: r.failedVersionId ? clean(r.failedVersionId) : null,
@@ -708,10 +899,42 @@ export function dashboardData(
           binaryVersion: h.binaryVersion ? clean(h.binaryVersion) : null,
           healthStatus: h.available && h.configured ? "healthy" : h.available ? "unconfigured" : "unavailable",
         }));
+      base.skillsCatalog = buildSkillsCatalog(graph.stack, []);
+      base.queuedTasks = [];
     }
   } catch (err) {
     problems.push(`SQLite 遥测读取失败: ${clean(err instanceof Error ? err.message : String(err))}`);
   }
+
+  try {
+    const resolved = resolveProjectGates(root);
+    base.tieredGates = resolved.gates.map((g) => ({
+      name: clean(g.name),
+      tier: clean(g.tier),
+      required: g.required,
+      timeoutSeconds: g.timeoutSeconds,
+      bin: clean(basename(g.command[0] ?? "")),
+    }));
+  } catch {
+    base.tieredGates = [];
+  }
+
+  try {
+    base.codingEvals = listCodingFixtures(PACKAGE_ROOT).map(
+      (f): CodingEvalCard => ({
+        id: clean(f.id),
+        skill: clean(f.skill),
+        goal: clean(f.goal),
+        scope: f.scope.map(clean),
+      })
+    );
+  } catch {
+    base.codingEvals = [];
+  }
+
+  base.handoffs = buildHandoffMemos(root);
+  if (!base.skillsCatalog) base.skillsCatalog = buildSkillsCatalog(graph.stack, []);
+  base.closedLoopStatus = buildClosedLoopStatus(base);
 
   return base;
 }
@@ -785,7 +1008,16 @@ export async function startDashboard(project: string, port = 0, options: { allow
       });
       req.on("end", () => {
         try {
-          const payload = JSON.parse(bodyStr || "{}") as { action?: string; versionId?: string; reason?: string };
+          const payload = JSON.parse(bodyStr || "{}") as {
+            action?: string;
+            versionId?: string;
+            reason?: string;
+            goal?: string;
+            priority?: number;
+            mode?: string;
+            scope?: string[];
+            maxFindings?: number;
+          };
           const mgr = new DaemonServiceManager({ projectDir: root, skipSystemRegistration: true });
           if (payload.action === "pause") {
             const st = mgr.pause();
@@ -795,6 +1027,79 @@ export async function startDashboard(project: string, port = 0, options: { allow
           if (payload.action === "resume") {
             const st = mgr.resume();
             res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, state: st }));
+            return;
+          }
+          if (payload.action === "enqueue") {
+            const goal = typeof payload.goal === "string" ? payload.goal.trim() : "";
+            if (!goal || goal.length > 500) {
+              res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: false, error: "Goal must be 1-500 chars" }));
+              return;
+            }
+            const storage = openStorage(root);
+            try {
+              const mode = payload.mode === "continuous" || payload.mode === "assisted" || payload.mode === "manual" ? payload.mode : "autonomous";
+              const priority = Number.isFinite(Number(payload.priority)) ? Math.max(1, Math.min(1000, Math.round(Number(payload.priority)))) : 100;
+              const scope = Array.isArray(payload.scope) && payload.scope.length ? payload.scope.map((s) => String(s)) : ["."];
+              const task = new PersistentTaskQueue().enqueue(storage, { goal, priority, mode, scope, trigger: "dashboard" });
+              res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, task }));
+              return;
+            } finally {
+              storage.close();
+            }
+          }
+          if (payload.action === "run_gates") {
+            const cfg = loadConfig(root).config;
+            const { gates, failFast } = resolveProjectGates(root);
+            const report = runTieredGates(root, gates, { failFast, allowedCommands: cfg.policy.allowedCommands });
+            res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(
+              JSON.stringify({
+                ok: report.ok,
+                failedGate: report.failedGate,
+                summary: report.summary,
+                results: report.results.map((r) => ({
+                  name: clean(r.name),
+                  tier: clean(r.tier),
+                  ok: r.ok,
+                  exitCode: r.exitCode,
+                  durationMs: r.durationMs,
+                })),
+              })
+            );
+            return;
+          }
+          if (payload.action === "autonomy_once") {
+            const storage = openStorage(root);
+            try {
+              const report = new AutonomyCoordinator().runCycle(storage, { applySkills: false });
+              res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, report }));
+              return;
+            } finally {
+              storage.close();
+            }
+          }
+          if (payload.action === "self_improve_enqueue") {
+            const storage = openStorage(root);
+            try {
+              const maxFindings = Math.max(1, Math.min(5, Number(payload.maxFindings ?? 3)));
+              const plan = new SelfDevelopmentController().planAndExecuteSelfImprovement(storage, root, {
+                enqueue: true,
+                maxFindings,
+              });
+              res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(
+                JSON.stringify({
+                  ok: true,
+                  enqueuedTaskIds: plan.enqueuedTaskIds,
+                  findingsCount: plan.selectedFindings.length,
+                })
+              );
+              return;
+            } finally {
+              storage.close();
+            }
+          }
+          if (payload.action === "task_approve") {
+            const result = executeTask(["approve", "--project", root]);
+            res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify({ ok: true, result }));
             return;
           }
           if (payload.action === "rollback" && payload.versionId) {
@@ -831,6 +1136,54 @@ export async function startDashboard(project: string, port = 0, options: { allow
     }
 
     try {
+      if (path === "/api/events/stream") {
+        if (req.headers["x-devloop-view"] !== "1") {
+          res.writeHead(403).end();
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-store",
+          Connection: "keep-alive",
+        });
+        const getSnapshot = () => {
+          const daemon = new DaemonServiceManager({ projectDir: root, skipSystemRegistration: true }).status();
+          let eventsTotal = 0;
+          let queueCount = 0;
+          if (existsSync(resolveProjectDbPath(root))) {
+            const s = openStorage(root, { importLegacy: false });
+            try {
+              const rowEv = s.db.prepare("SELECT COUNT(*) AS cnt FROM events WHERE project_id = ?").get(s.projectId);
+              const rowQ = s.db.prepare("SELECT COUNT(*) AS cnt FROM task_queue WHERE project_id = ? AND status IN ('pending','running','retrying')").get(s.projectId);
+              eventsTotal = Number(rowEv?.cnt ?? 0);
+              queueCount = Number(rowQ?.cnt ?? 0);
+            } catch {
+              // Ignore transient read errors
+            } finally {
+              s.close();
+            }
+          }
+          return { daemonStatus: daemon.status, eventsTotal, queueCount };
+        };
+        let lastSig = "";
+        const pushSnapshot = (force = false) => {
+          if (res.writableEnded || res.destroyed) return;
+          const snap = getSnapshot();
+          const sig = `${snap.daemonStatus}:${snap.eventsTotal}:${snap.queueCount}`;
+          if (force || sig !== lastSig) {
+            lastSig = sig;
+            res.write(`event: snapshot\ndata: ${JSON.stringify({ ts: new Date().toISOString(), ...snap })}\n\n`);
+          } else {
+            res.write(`: ping\n\n`);
+          }
+        };
+        pushSnapshot(true);
+        const timer = setInterval(() => pushSnapshot(false), 3000);
+        const cleanup = () => clearInterval(timer);
+        req.on("close", cleanup);
+        res.on("close", cleanup);
+        return;
+      }
       if (path === "/api/project") {
         if (req.headers["x-devloop-view"] !== "1") {
           res.writeHead(403).end();

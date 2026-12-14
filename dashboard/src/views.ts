@@ -187,11 +187,46 @@ export function renderHome(
       )
     : "";
 
+function renderClosedLoopHero(data: DashboardData): string {
+  const stages = data.closedLoopStatus ?? [];
+  if (!stages.length) return "";
+  const canControl = Boolean(data.runtime?.controlEnabled);
+  const controlBar = canControl
+    ? `<div class="control-bar">
+        <button type="button" class="btn-primary" data-control="run_gates">${t("运行分级门禁", "Run Tiered Gates")}</button>
+        <button type="button" class="btn-secondary" data-control="autonomy_once">${t("执行一轮进化", "Run Autonomy Cycle")}</button>
+        <button type="button" class="btn-secondary" data-control="self_improve_enqueue">${t("自我改进扫描入队", "Self-Improve Enqueue")}</button>
+        <a href="#tasks" class="btn-secondary">${t("任务入队", "Enqueue Task")}</a>
+      </div>`
+    : "";
+  return `<section class="loop-hero">
+    <div class="loop-hero-head">
+      <span class="loop-hero-title">${t("DevLoop 自治闭环状态", "DevLoop Autonomous Closed-Loop Pipeline")}</span>
+      <span class="badge">${esc(data.runtime?.daemonStatus ?? "idle")}</span>
+    </div>
+    <div class="loop-track">
+      ${stages
+        .map(
+          (st) => `<a href="#${st.page}" class="loop-stage">
+            <div class="loop-stage-top">
+              <span class="pulse-dot is-${st.state}" aria-hidden="true"></span>
+              <span>${esc(getLocale() === "en" ? st.labelEn : st.labelZh)}</span>
+            </div>
+            <div class="loop-stage-metric">${esc(st.metric)}</div>
+          </a>`,
+        )
+        .join("")}
+    </div>
+    ${controlBar}
+  </section>`;
+}
+
   const stackHtml = g.stack.length
     ? boxSection(t("项目技术栈", "Tech Stack"), chipList(g.stack))
     : "";
 
-  return `${topMetrics}
+  return `${renderClosedLoopHero(data)}
+    ${topMetrics}
     ${runtimeHtml}
     <div class="primary">
       <div id="map">${renderDiagram(g, fileIndex, selected, "home", canGoBack)}</div>
@@ -230,10 +265,45 @@ export function renderTasks(data: DashboardData): string {
           lineItem(t("总 Token 消耗", "Total Tokens"), count(b.totalTokens))
         : emptyState(t("暂无预算", "No budget data"));
 
+  const canControl = Boolean(data.runtime?.controlEnabled);
+  const enqueueForm = canControl
+    ? `<form class="enqueue-form" data-control-enqueue>
+        <input type="text" name="goal" required maxlength="500" placeholder="${esc(t("输入新任务目标并加入 SQLite 优先队列...", "Enqueue a new autonomous task goal..."))}">
+        <select name="mode" aria-label="${esc(t("执行模式", "Mode"))}">
+          <option value="autonomous">autonomous</option>
+          <option value="continuous">continuous</option>
+          <option value="assisted">assisted</option>
+        </select>
+        <input type="number" name="priority" min="1" max="1000" value="100" aria-label="${esc(t("优先级", "Priority"))}">
+        <button type="submit" class="btn-primary">${t("加入队列", "Enqueue")}</button>
+      </form>`
+    : "";
+
+  const sqliteQueueHtml =
+    (data.queuedTasks ?? [])
+      .map((qt) =>
+        lineItem(
+          qt.goal,
+          `P${qt.priority} · ${qt.mode} · ${t("重试", "Retries")} ${qt.retryCount}/${qt.maxRetries} · ${time(qt.updatedAt)}`,
+          statusTag(qt.status),
+        ),
+      )
+      .join("") || emptyState(t("SQLite 优先队列为空", "SQLite priority queue is empty"));
+
+  const handoffsHtml =
+    (data.handoffs ?? [])
+      .map(
+        (h) =>
+          `<button type="button" class="line" data-drawer-handoff="${esc(h.id)}"><div><strong>${esc(h.filename)}</strong><small>${esc(time(h.updatedAt))}</small></div>${labelTag(t("查看恢复备忘", "Inspect"), "amber")}</button>`,
+      )
+      .join("") || emptyState(t("暂无 Handoff 恢复备忘", "No handoff recovery memos"));
+
   return `<div class="split">
       ${boxSection(t("当前任务", "Current Task"), renderSummary(data))}
       ${boxSection(t("执行预算", "Execution Budget"), budgetHtml)}
     </div>
+    ${boxSection(t("SQLite 优先队列", "SQLite Priority Queue"), enqueueForm + sqliteQueueHtml)}
+    ${boxSection(t("Handoff 恢复备忘", "Handoff Recovery Memos"), handoffsHtml)}
     ${boxSection(t("待执行", "Queued"), data.queue.map(renderTaskItem).join("") || emptyState(t("队列为空", "Queue is empty")))}
     ${boxSection(t("历史任务", "History"), data.history.map(renderTaskItem).join("") || emptyState(t("尚无历史任务", "No historical tasks")))}`;
 }
@@ -299,8 +369,34 @@ export function renderAgents(data: DashboardData): string {
 
 export function renderChecks(data: DashboardData): string {
   const task = data.current;
+  const canControl = Boolean(data.runtime?.controlEnabled);
+  const gates = data.tieredGates ?? [];
+  const gatesHeaderAction = canControl
+    ? `<div class="control-bar"><button type="button" class="btn-primary" data-control="run_gates">${t("立即执行分级门禁", "Run Tiered Gates")}</button></div>`
+    : "";
+  const gatesHtml =
+    gates.length > 0
+      ? `<div class="gates-pipeline">${gates
+          .map(
+            (g) => `<div class="gate-card" data-tier="${esc(g.tier)}">
+              <div class="skill-card-head">
+                <strong>${esc(g.name)}</strong>
+                ${labelTag(g.tier.toUpperCase(), g.tier === "fast" ? "green" : g.tier === "test" ? "blue" : "amber")}
+              </div>
+              <small>${esc(g.bin)} · ${g.timeoutSeconds}s · ${g.required ? t("必选门禁", "Required") : t("可选", "Optional")}</small>
+            </div>`,
+          )
+          .join("")}</div>`
+      : emptyState(t("尚未配置分级门禁，可在 devloop.config.json 中配置 verification.gates", "No tiered verification gates configured yet"));
+
+  const tieredSection = boxSection(
+    t("分级验证门禁流水线 (fast → test → build → e2e)", "Tiered Verification Pipeline (fast → test → build → e2e)"),
+    gatesHeaderAction + gatesHtml,
+  );
+
   if (!task) {
-    return boxSection(t("验收记录", "Checks"), emptyState(t("没有进行中的任务", "No active task")));
+    return `${tieredSection}
+      ${boxSection(t("验收记录", "Checks"), emptyState(t("没有进行中的任务", "No active task")))}`;
   }
 
   const criteria = task.acceptance.length
@@ -314,7 +410,8 @@ export function renderChecks(data: DashboardData): string {
             : "NOT_VERIFIED",
       }));
 
-  return `${boxSection(
+  return `${tieredSection}
+    ${boxSection(
     t("验收条件", "Acceptance Criteria"),
     criteria
       .map((item) =>
@@ -339,6 +436,69 @@ export function renderChecks(data: DashboardData): string {
       task.artifacts.map((a) => lineItem(a.name, a.path)).join("") ||
         emptyState(t("未附加证据文件", "No artifacts attached")),
     )}`;
+}
+
+export function renderSkills(data: DashboardData): string {
+  const cat = data.skillsCatalog;
+  if (!cat) {
+    return boxSection(t("技能矩阵", "Skills Matrix"), emptyState(t("未加载技能目录", "Skills catalog unavailable")));
+  }
+
+  const allCards = [
+    ...cat.core,
+    ...cat.stackMatched,
+    ...cat.governance,
+    ...cat.suppressed,
+  ];
+  const probesCount = allCards.filter((c) => c.hasProbe).length;
+  const usedTotal = allCards.reduce((s, c) => s + c.usedCount, 0);
+
+  const summaryGrid = metricsGrid([
+    [t("技能总数", "Total Skills"), cat.total, "skills"],
+    [t("核心工作流", "Core Tier"), cat.core.length, "skills"],
+    [t("技术栈匹配", "Stack-Matched"), cat.stackMatched.length, "skills"],
+    [t("含确定性探针", "With Probes"), probesCount, "skills"],
+    [t("累计真实调用", "Actual Uses"), usedTotal, "skills"],
+    [t("编码沙盒评测", "Coding Evals"), data.codingEvals?.length ?? 0, "skills"],
+  ]);
+
+  const cardsHtml = searchable(
+    allCards,
+    (card) => {
+      const tierColor = card.tier === "core" ? "blue" : !card.matched ? "amber" : card.tier === "stack" ? "green" : "";
+      const tierText = !card.matched ? t("已抑制", "suppressed") : card.tier;
+      return `<button type="button" class="skill-card" data-drawer-skill="${esc(card.id)}">
+        <div class="skill-card-head">
+          <span class="skill-card-title">${esc(card.id)}</span>
+          ${labelTag(tierText, tierColor)}
+        </div>
+        <div class="skill-card-meta">
+          <span>${t("推荐", "Rec")}: ${card.recommendedCount}</span>
+          <span>${t("实调", "Used")}: ${card.usedCount}</span>
+          <span>${t("成功", "Win")}: ${card.successCount}</span>
+          ${card.hasProbe ? labelTag(t("探针", "Probe"), "green") : ""}
+        </div>
+      </button>`;
+    },
+    (card) => `${card.id} ${card.tier} ${card.matched ? "matched" : "suppressed"} ${card.probeScript ?? ""}`,
+    t("按技能名称、分层或 probe 过滤...", "Filter by skill ID, tier, or probe..."),
+    emptyState(t("暂无技能记录", "No skills found")),
+  );
+
+  const evalsHtml =
+    (data.codingEvals ?? [])
+      .map((ev) =>
+        lineItem(
+          `${ev.id} (${ev.skill})`,
+          `${ev.goal} · scope: ${ev.scope.join(", ")}`,
+          labelTag("Fixture", "blue"),
+        ),
+      )
+      .join("") || emptyState(t("暂无 Coding Eval 沙盒用例", "No coding eval fixtures found"));
+
+  return `${summaryGrid}
+    ${boxSection(t("38 Skills 分层矩阵与使用归因", "Skills Tier Matrix & Attribution"), `<div class="skills-grid-wrap">${cardsHtml}</div>`)}
+    ${boxSection(t("Coding Eval 真实沙盒评测集", "Coding Eval Sandbox Fixtures"), evalsHtml)}`;
 }
 
 export function renderDesign(data: DashboardData): string {
@@ -482,6 +642,8 @@ export function renderAutonomy(data: DashboardData, filters: DashboardFilters): 
       <label>${t("技能筛选", "Skill Filter")} <select id="filter-skill">${skillOpts}</select></label>
       <button type="button" class="ctrl-btn" data-control="pause" ${canControl ? "" : "disabled"}>${t("暂停运行", "Pause")}</button>
       <button type="button" class="ctrl-btn" data-control="resume" ${canControl ? "" : "disabled"}>${t("恢复运行", "Resume")}</button>
+      <button type="button" class="ctrl-btn" data-control="autonomy_once" ${canControl ? "" : "disabled"}>${t("运行一轮进化", "Run Autonomy")}</button>
+      <button type="button" class="ctrl-btn" data-control="self_improve_enqueue" ${canControl ? "" : "disabled"}>${t("自我改进扫描入队", "Self-Improve")}</button>
       <button type="button" class="ctrl-btn" data-export="json">${t("导出报告", "Export JSON")}</button>
     </div>
     <small>${canControl ? t("运行控制已授权 (--allow-control)", "Runtime control enabled (--allow-control)") : t("当前为只读视图模式；启动时加 --allow-control 可启用暂停/恢复与回滚操作。", "Read-only mode; launch with --allow-control to enable pause/resume/rollback actions.")}</small>

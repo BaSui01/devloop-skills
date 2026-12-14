@@ -42,6 +42,7 @@ export const NAV_TITLES: Record<Locale, Record<NavPageId, string>> = {
     agents: "角色协作",
     changes: "文件变更",
     checks: "验收记录",
+    skills: "技能与评测",
     memory: "项目记忆",
     design: "设计系统",
     health: "工程质量",
@@ -57,6 +58,7 @@ export const NAV_TITLES: Record<Locale, Record<NavPageId, string>> = {
     agents: "Agents",
     changes: "Changes",
     checks: "Checks",
+    skills: "Skills & Evals",
     memory: "Memory",
     design: "Design System",
     health: "Health",
@@ -66,6 +68,19 @@ export const NAV_TITLES: Record<Locale, Record<NavPageId, string>> = {
     telemetry: "Telemetry & Audit",
   },
 };
+
+export interface NavGroupMeta {
+  id: "loop" | "map" | "skills" | "ops";
+  label: Record<Locale, string>;
+  items: NavPageId[];
+}
+
+export const NAV_GROUPS: NavGroupMeta[] = [
+  { id: "loop", label: { "zh-CN": "总览与闭环", en: "Loop & Execution" }, items: ["home", "tasks", "checks", "agents"] },
+  { id: "map", label: { "zh-CN": "工程地图", en: "Codebase Map" }, items: ["graph", "changes", "design", "health"] },
+  { id: "skills", label: { "zh-CN": "技能与知识", en: "Skills & Knowledge" }, items: ["skills", "memory", "evolution"] },
+  { id: "ops", label: { "zh-CN": "进化与运维", en: "Autonomy & Ops" }, items: ["autonomy", "lineage", "telemetry"] },
+];
 
 export const PHASE_TITLES: Record<Locale, Record<string, string>> = {
   "zh-CN": {

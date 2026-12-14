@@ -5,6 +5,7 @@ export type NavPageId =
   | "agents"
   | "changes"
   | "checks"
+  | "skills"
   | "memory"
   | "design"
   | "health"
@@ -349,6 +350,68 @@ export interface RecoveryRecordItem {
   verified: boolean;
 }
 
+export interface SkillCatalogCard {
+  id: string;
+  tier: "core" | "stack" | "governance";
+  matched: boolean;
+  recommendedCount: number;
+  usedCount: number;
+  successCount: number;
+  hasProbe: boolean;
+  probeScript: string | null;
+}
+
+export interface SkillsCatalogSummary {
+  total: number;
+  core: SkillCatalogCard[];
+  stackMatched: SkillCatalogCard[];
+  governance: SkillCatalogCard[];
+  suppressed: SkillCatalogCard[];
+}
+
+export interface TieredGateDisplay {
+  name: string;
+  tier: string;
+  required: boolean;
+  timeoutSeconds: number;
+  bin: string;
+}
+
+export interface CodingEvalCard {
+  id: string;
+  skill: string;
+  goal: string;
+  scope: string[];
+}
+
+export interface HandoffMemoItem {
+  id: string;
+  filename: string;
+  updatedAt: string;
+  preview: string;
+}
+
+export interface QueuedTaskItem {
+  id: string;
+  taskId: string;
+  goal: string;
+  status: string;
+  priority: number;
+  retryCount: number;
+  maxRetries: number;
+  mode: string;
+  updatedAt: string;
+}
+
+export interface ClosedLoopStage {
+  id: string;
+  labelZh: string;
+  labelEn: string;
+  state: "healthy" | "active" | "warning" | "idle";
+  metric: string;
+  page: NavPageId;
+}
+
 export interface DashboardData {
   project: string;
   branch: string;
@@ -380,4 +443,10 @@ export interface DashboardData {
   policies?: PolicyChangeItem[];
   audits?: AuditRecordItem[];
   recoveries?: RecoveryRecordItem[];
+  skillsCatalog?: SkillsCatalogSummary;
+  tieredGates?: TieredGateDisplay[];
+  codingEvals?: CodingEvalCard[];
+  handoffs?: HandoffMemoItem[];
+  queuedTasks?: QueuedTaskItem[];
+  closedLoopStatus?: ClosedLoopStage[];
 }
