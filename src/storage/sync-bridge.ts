@@ -36,7 +36,7 @@ export function syncTaskStateToSqlite(projectRoot: string, state: LegacyTaskJson
             diagnoses_json = excluded.diagnoses_json,
             timeline_json = excluded.timeline_json,
             usage_json = excluded.usage_json,
-            feedback_json = excluded.feedback_json,
+            feedback_json = COALESCE(excluded.feedback_json, tasks.feedback_json),
             final_approval = excluded.final_approval,
             reason = excluded.reason,
             ended_at = excluded.ended_at,
@@ -473,6 +473,44 @@ export function withUnifiedEvolutionStore<T>(
           events,
         };
       },
+    });
+  } finally {
+    storage.close();
+  }
+}
+
+export function recordTaskSkillAttribution(
+  projectRoot: string,
+  taskId: string,
+  observedSkills: string[],
+  recommendedSkills: string[] = []
+): void {
+  const storage = openStorage(projectRoot, { importLegacy: false });
+  const now = nowIso();
+  try {
+    storage.transaction((db) => {
+      const row = db
+        .prepare("SELECT feedback_json FROM tasks WHERE id = ?")
+        .get(taskId);
+      if (!row) return;
+      const existing = row.feedback_json
+        ? (JSON.parse(String(row.feedback_json)) as Record<string, unknown>)
+        : {};
+      const priorSkills = Array.isArray(existing.skills)
+        ? existing.skills.filter((s): s is string => typeof s === "string")
+        : [];
+      const mergedSkills = [...new Set([...priorSkills, ...observedSkills])];
+      const nextFeedback = {
+        ...existing,
+        skills: mergedSkills,
+        skillsObserved: [...new Set(observedSkills)],
+        skillsRecommended: [...new Set(recommendedSkills)],
+      };
+      db.prepare("UPDATE tasks SET feedback_json = ?, updated_at = ? WHERE id = ?").run(
+        JSON.stringify(nextFeedback),
+        now,
+        taskId
+      );
     });
   } finally {
     storage.close();

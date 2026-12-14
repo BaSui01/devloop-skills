@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listAvailableSkills, readSkillMeta, skillsSourceDir } from "./sync-skills.mjs";
+import { inspectContext } from "../dist/context/project-context.js";
+import { stackBoostForSkill } from "../dist/routing/skill-catalog.js";
 import { rank, terms } from "../dist/knowledge/rank.js";
 import { tasks } from "./insights.mjs";
 
@@ -25,10 +27,19 @@ export function strategy(root,goal,scope=["."]) {
   const recommendations=[...byChoice.values()].filter(g=>g.count>=2&&g.success)
     .sort((a,b)=>b.success/b.count-a.success/a.count || a.calls/a.success-b.calls/b.success);
   const available=listAvailableSkills().map(readSkillMeta);
+  let detectedStack=[];
+  try {
+    detectedStack=inspectContext(root).stack??[];
+  } catch {
+    detectedStack=[];
+  }
   const tags=[[/权限|租户|安全/,"security"],[/前端|页面|组件/,"frontend react"],[/接口|契约/,"api contract"],
-    [/后端/,"backend"],[/重构/,"refactoring"],[/性能/,"performance"],[/测试/,"testing"],[/数据库/,"database"]];
+    [/后端/,"backend"],[/重构/,"refactoring"],[/性能/,"performance"],[/测试/,"testing"],[/数据库/,"database"],
+    [/node|typescript|esm|sqlite/i,"nodejs typescript"]];
   const expanded=[goal,...tags.filter(([re])=>re.test(goal)).map(([,tag])=>tag)].join(" ");
-  const ranked=rank(available,expanded,s=>s.id+" "+s.description);
+  const ranked=rank(available,expanded,s=>s.id+" "+s.description)
+    .map(r=>({ ...r, adjusted: r.score + stackBoostForSkill(r.item.id, detectedStack, goal) }))
+    .sort((a,b)=>b.adjusted-a.adjusted);
   const selected=new Set([...(recommendations[0]?.skills??[]),...ranked.map(r=>r.item.id)]);
   const skills=[...selected].filter(id=>available.some(s=>s.id===id)).slice(0,3).map(id=>({
     id,hash:createHash("sha256").update(readFileSync(join(skillsSourceDir,id,"SKILL.md"))).digest("hex")

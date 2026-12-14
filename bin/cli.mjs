@@ -358,7 +358,7 @@ async function main() {
   const v1Commands = new Set([
     "status", "health", "start", "stop", "restart", "pause", "resume",
     "daemon", "events", "queue", "knowledge", "research", "self",
-    "generations", "versions", "budget", "perf", "soak", "config",
+    "generations", "versions", "budget", "perf", "soak", "config", "eval-coding",
   ]);
   if (args[0] && v1Commands.has(args[0].toLowerCase())) {
     const handled = await (await import("../dist/cli/v1-commands.js")).runV1Command(args[0].toLowerCase(), args.slice(1));

@@ -15,7 +15,9 @@ import { projectPath } from "./project-files.mjs";
 import { hash, withStore } from "./evolution-store.mjs";
 import { openStorage } from "../dist/storage/store.js";
 import { AutonomyCoordinator } from "../dist/autonomy/coordinator.js";
+import { loadConfig } from "../dist/core/config.js";
 import { DevLoopRuntime } from "../dist/runtime/daemon.js";
+import { createQueueTaskExecutor } from "../dist/runtime/task-executor.js";
 import { runAgent as runHostAgent } from "./run.mjs";
 
 const help = `autonomy once|daemon|status [--project DIR] [--interval 60]
@@ -208,9 +210,20 @@ export async function runAutonomy(args) {
   if (action === "daemon" && !o.judge && !o.holdout && !o.source) {
     const runtime = new DevLoopRuntime(root);
     const coordinator = new AutonomyCoordinator();
+    const cfg = loadConfig(root).config;
+    const onExecuteTask =
+      o.host || (cfg.verification?.gates?.length ?? 0) > 0
+        ? createQueueTaskExecutor({
+            projectDir: root,
+            host: o.host,
+            check: check.length ? check : undefined,
+            team: "adaptive",
+          })
+        : undefined;
     await runtime.startDaemon({
       intervalSeconds: o.interval,
       hooks: {
+        onExecuteTask,
         onIdleEvolution: async (storage) => {
           const coord = coordinator.runCycle(storage, {
             applySkills: Boolean(o.apply),

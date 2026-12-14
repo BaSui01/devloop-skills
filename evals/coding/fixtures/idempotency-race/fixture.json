@@ -1,0 +1,7 @@
+{
+  "id": "idempotency-race",
+  "skill": "backend-engineering",
+  "goal": "Deduplicate charge(opId, amount) by opId while allowing distinct opIds to charge independently",
+  "scope": ["ledger.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

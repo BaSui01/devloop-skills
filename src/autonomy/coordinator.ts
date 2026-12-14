@@ -12,6 +12,7 @@ import { KnowledgeLifecycleManager } from "../learning/knowledge-lifecycle.js";
 import { MetaEvolutionEngine } from "../meta-evolution/engine.js";
 import { RecoveryKernel } from "../recovery/kernel.js";
 import { SkillEvolutionEngine } from "../skills-evolution/engine.js";
+import { synthesizeEvidenceBasedCandidate } from "../skills-evolution/synthesizer.js";
 import type { StorageHandle } from "../storage/store.js";
 
 export interface CoordinatorCycleReport {
@@ -162,7 +163,10 @@ export class AutonomyCoordinator {
         const skillFile = join(storage.projectRoot, "skills", skillId, "SKILL.md");
         if (!existsSync(skillFile)) continue;
 
-        const candidates = this.skillEvo.generateCandidates(storage, skillId);
+        const candidates = this.skillEvo.generateCandidates(storage, skillId, {
+          strategies: ["A_MINIMAL", "C_CONDENSE", "D_ADD_CONSTRAINT", "E_REMOVE_BAD", "H_GENERATED"],
+          customSynthFn: (before) => synthesizeEvidenceBasedCandidate(storage, skillId, before),
+        });
         skillCandidatesGenerated += candidates.length;
         if (!candidates.length) continue;
 

@@ -1,0 +1,7 @@
+{
+  "id": "state-leak-bug",
+  "skill": "diagnosing-bugs",
+  "goal": "Isolate cached profile preferences per tenantId so one tenant's updates never leak to another",
+  "scope": ["cache.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

@@ -27,6 +27,15 @@ import { PromotionManager } from "./deployment/manager.js";
 import { SelfDevelopmentController } from "./self-development/controller.js";
 import { AutonomyCoordinator } from "./autonomy/coordinator.js";
 import { PolicyEngine } from "./governance/policy-engine.js";
+import {
+  checkDebugDiagnosisGate,
+  checkDestructiveGit,
+  classifyUserIntent,
+  evaluateStopGate,
+  validateSubagentReceipt,
+} from "./governance/workflow-guard.js";
+import { resolveProjectGates, runTieredGates } from "./execution/tiered-gates.js";
+import { loadConfig } from "./core/config.js";
 
 const message = (data: unknown) => {
   const raw = JSON.stringify(data);
@@ -549,6 +558,28 @@ export function createMcp(root: string, writable = false, browser = false, gates
       s.close();
     }
   });
+  server.registerTool(
+    "workflow_guard_check",
+    {
+      description: "Run host-agnostic workflow guard checks (stop gate, destructive git, diagnosis gate, intent classify, or receipt check).",
+      inputSchema: {
+        mode: z.enum(["stop", "guard", "classify", "evidence"]),
+        command: input.optional(),
+        targetPath: input.optional(),
+        message: input.optional(),
+        summary: input.optional(),
+      },
+    },
+    async ({ mode, command, targetPath, message: userMsg, summary }) => {
+      if (mode === "stop") return message(evaluateStopGate(root));
+      if (mode === "classify") return message(classifyUserIntent(userMsg ?? ""));
+      if (mode === "evidence") return message(validateSubagentReceipt(summary ?? ""));
+      const gitRes = command ? checkDestructiveGit(command) : { allowed: true };
+      if (!gitRes.allowed) return message(gitRes);
+      const diagRes = targetPath ? checkDebugDiagnosisGate(root, targetPath) : { allowed: true };
+      return message(diagRes);
+    }
+  );
 
   // Policy-guarded write tools (require --allow-write)
   if (writable) {
@@ -594,6 +625,36 @@ export function createMcp(root: string, writable = false, browser = false, gates
         } finally {
           s.close();
         }
+      }
+    );
+    server.registerTool(
+      "task_diagnose",
+      {
+        description: "Record confirmed root cause during diagnose phase and reopen the task for repair.",
+        inputSchema: { reason: input },
+      },
+      async ({ reason }) => message(task("retry", "--reason", reason))
+    );
+    server.registerTool(
+      "verification_run_auto",
+      {
+        description: "Run configured tiered verification gates (and server --gate commands) in fast -> test -> build -> e2e order.",
+        inputSchema: { failFast: z.boolean().default(true) },
+      },
+      async ({ failFast }) => {
+        const cfg = loadConfig(root).config;
+        const { gates: configured } = resolveProjectGates(root);
+        const merged = [...configured];
+        for (const [name, cmd] of gates.entries()) {
+          if (!merged.some((g) => g.name === name)) {
+            merged.push({ name, tier: "test", command: cmd, timeoutSeconds: 300, required: true });
+          }
+        }
+        const report = runTieredGates(root, merged, {
+          failFast,
+          allowedCommands: cfg.policy.allowedCommands,
+        });
+        return message(report);
       }
     );
   }

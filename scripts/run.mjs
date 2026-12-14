@@ -11,7 +11,7 @@ import { delegate, routing } from "./team.mjs";
 import { execution, limitsFor, observation } from "../dist/execution.js";
 import { workspace } from "../dist/execution-scope.js";
 import { buildContext } from "../dist/knowledge/index.js";
-import { emitLifecycleEvent, recordExecutionTelemetry } from "../dist/storage/sync-bridge.js";
+import { emitLifecycleEvent, recordExecutionTelemetry, recordTaskSkillAttribution } from "../dist/storage/sync-bridge.js";
 
 const help = `devloop-skills run "goal" --host codex|snow-cli|snow-app|antigravity [options] -- <check> [args...]
 devloop-skills run --resume --host <host> -- <check> [args...]
@@ -114,6 +114,12 @@ export function readReply(text, count, retry, host) {
     throw new Error("Incomplete host receipt. Inspect the work and use run --resume or task check.");
   }
   result.evidence = result.evidence.map(observation);
+  result.skillsUsed = Array.isArray(result.skillsUsed)
+    ? [...new Set(result.skillsUsed.filter((s) => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(s)))].slice(0, 20)
+    : [];
+  result.gatesRun = Array.isArray(result.gatesRun)
+    ? result.gatesRun.filter((g) => typeof g === "string" && g.trim().length > 0 && g.length <= 500).map((g) => g.trim()).slice(0, 20)
+    : [];
   return result;
 }
 
@@ -200,6 +206,7 @@ async function dispatch(opts, launch) {
     (runtime.usage.contexts ??= []).push(record);
     const failure = current.checks.filter((item) => !item.ok).at(-1);
     const checkout = workspace(opts.project, { ...runtime.usage, scope: current.scope }, launch === invoke);
+    const observedUsedSkills = new Set();
     let response;
     try {
       const before = checkInputs({ ...opts, project: checkout.project });
@@ -218,7 +225,7 @@ async function dispatch(opts, launch) {
             JSON.stringify(failure?.output?.slice(-2000)) : "",
           "End with ONE JSON line, no markdown. If missing a decision, permission or evidence, return " +
             '{"devloop":"blocked","reason":"explain"}. Otherwise return ' +
-            '{"devloop":"ready","cause":"confirmed cause if retrying","evidence":["specific file and observation for each criterion"]}. ' +
+            '{"devloop":"ready","cause":"confirmed cause if retrying","evidence":["specific file and observation for each criterion"],"skillsUsed":["skill-id"],"gatesRun":["command"]}. ' +
             "Include exactly " + current.criteria.length + " evidence strings.",
         ].join("\n");
         console.log(`[${member.host}/${member.role}] attempt ${current.attempts + 1}/${current.budget}`);
@@ -229,6 +236,7 @@ async function dispatch(opts, launch) {
         if (checkInputs(invocation) !== before) throw new Error("Check inputs changed during dispatch. Review the diff before resuming.");
         checkout.validate(member.readOnly);
         const parsed = readReply(output, current.criteria.length, retry && !member.readOnly, member.host);
+        for (const sid of parsed.skillsUsed) observedUsedSkills.add(sid);
         recordExecutionTelemetry(opts.project, {
           taskId: current.id,
           host: member.host,
@@ -238,7 +246,7 @@ async function dispatch(opts, launch) {
           durationMs: tDur,
           status: parsed.devloop,
           recommendedSkills: skills.map((s) => s.id),
-          usedSkills: [],
+          usedSkills: parsed.skillsUsed,
         });
         return parsed;
       });
@@ -282,10 +290,16 @@ async function dispatch(opts, launch) {
       payload: { exitCode: outcome.receipt.exitCode, gate: outcome.receipt.gate },
     });
     console.log(`Check exit: ${outcome.receipt.exitCode}\n${outcome.receipt.output}`);
+    if (observedUsedSkills.size > 0 || skills.length > 0) {
+      recordTaskSkillAttribution(opts.project, current.id, [...observedUsedSkills], skills.map((s) => s.id));
+    }
     if (!outcome.ok) continue;
 
     runtime.remaining();
     const result = task("complete", ...repeated("--evidence", response.evidence));
+    if (observedUsedSkills.size > 0 || skills.length > 0) {
+      recordTaskSkillAttribution(opts.project, current.id, [...observedUsedSkills], skills.map((s) => s.id));
+    }
     emitLifecycleEvent(opts.project, {
       type: "task.completed",
       taskId: current.id,

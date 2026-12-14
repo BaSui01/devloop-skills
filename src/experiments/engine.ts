@@ -19,6 +19,7 @@ import { newId, normalizeRelPath, nowIso, sha256, stableHash } from "../core/uti
 import { recordEventInStorage } from "../events/bus.js";
 import { BudgetManager } from "../budgeting/manager.js";
 import { builtInSkillEvaluator, comparePairedTrials } from "../evaluation/metrics.js";
+import { runCodingEvalFixtureSync } from "../evaluation/coding-eval.js";
 import type { StorageHandle } from "../storage/store.js";
 
 export interface ExperimentWorkspace {
@@ -28,10 +29,12 @@ export interface ExperimentWorkspace {
 }
 
 export interface EvaluatorSpec {
-  type: "external" | "builtin-skill";
+  type: "external" | "builtin-skill" | "coding-fixture";
   command?: string[];
   timeoutSeconds?: number;
   contextTerms?: string[];
+  fixtureDir?: string;
+  host?: string;
 }
 
 export interface ExperimentRunOptions {
@@ -162,6 +165,19 @@ function runSingleEvaluation(
       contextTerms: spec.contextTerms,
       storage,
     });
+  }
+  if (spec.type === "coding-fixture") {
+    if (!spec.fixtureDir) throw new Error("coding-fixture evaluator requires fixtureDir");
+    const res = runCodingEvalFixtureSync(spec.fixtureDir, {
+      skillContent: content,
+      host: spec.host,
+      timeoutMs: (spec.timeoutSeconds ?? 60) * 1000,
+    });
+    return {
+      score: res.score,
+      veto: res.veto,
+      cases: [{ id: res.fixtureId, ok: res.passed }],
+    };
   }
   const cmd = spec.command;
   if (!cmd || !cmd.length) throw new Error("Missing external evaluator command");

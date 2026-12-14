@@ -1,0 +1,7 @@
+{
+  "id": "contract-drift",
+  "skill": "api-contract-engineering",
+  "goal": "Preserve backward-compatible totalCents field alongside totalAmountCents in invoice serializer",
+  "scope": ["serializer.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

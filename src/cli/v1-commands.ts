@@ -10,6 +10,8 @@ import { CrossProjectTransferManager } from "../cross-project/transfer.js";
 import { CanaryReleaseManager } from "../deployment/canary.js";
 import { PromotionManager } from "../deployment/manager.js";
 import { compute25Metrics } from "../evaluation/metrics.js";
+import { listCodingFixtures, runCodingEvalSuite } from "../evaluation/coding-eval.js";
+import { detectDefaultVerificationGates } from "../execution/tiered-gates.js";
 import { listEvents, replayBufferedEvents } from "../events/bus.js";
 import { HostAdapterRegistry } from "../host-adapters/registry.js";
 import { KnowledgeLifecycleManager } from "../learning/knowledge-lifecycle.js";
@@ -58,8 +60,13 @@ export function initializeProjectRuntime(projectDir: string, options: { devloopH
   const storage = openStorage(root, { devloopHome: options.devloopHome });
   try {
     const cfg = loadConfig(root, { devloopHome: options.devloopHome });
-    // Persist initial project config file if missing
-    saveProjectConfig(root, {});
+    // Persist initial project config file if missing, auto-detecting default gates when empty
+    const hasConfiguredGates = (cfg.config.verification?.gates?.length ?? 0) > 0;
+    const detectedGates = hasConfiguredGates ? [] : detectDefaultVerificationGates(root);
+    saveProjectConfig(
+      root,
+      detectedGates.length > 0 ? { verification: { gates: detectedGates, failFast: true } } : {}
+    );
     const kernel = new RecoveryKernel(options.devloopHome);
     if (!kernel.readState().stableVersionId) {
       const repoRoot = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
@@ -106,6 +113,7 @@ const V1_HELP: Record<string, string> = {
   perf: "perf [--json]",
   soak: "soak [--cycles N] [--days 7|30] [--project DIR] [--json]",
   config: "config show|explain|migrate [--global] [--project DIR] [--json]",
+  "eval-coding": "eval-coding [--fixture ID] [--skill ID] [--host HOST] [--list] [--json]",
 };
 
 export async function runV1Command(rawCommand: string, args: string[]): Promise<boolean> {
@@ -377,7 +385,12 @@ export async function runV1Command(rawCommand: string, args: string[]): Promise<
     }
 
     case "self": {
-      const { values, positionals, root } = parseCommon(args, { force: { type: "boolean" } });
+      const { values, positionals, root } = parseCommon(args, {
+        force: { type: "boolean" },
+        enqueue: { type: "boolean" },
+        apply: { type: "boolean" },
+        max: { type: "string" },
+      });
       const action = positionals[0] ?? "inspect";
       const storage = openStorage(root);
       const ctrl = new SelfDevelopmentController();
@@ -392,10 +405,16 @@ export async function runV1Command(rawCommand: string, args: string[]): Promise<
           outputResult({ kernel: verify, findingsCount: inspect.findings.length, requirements: inspect.requirements }, Boolean(values.json));
         } else if (action === "improve") {
           const coord = new AutonomyCoordinator().runCycle(storage, { applySkills: false });
-          const inspect = ctrl.inspectSelfSource(repoRoot, storage);
-          outputResult({ coordinator: coord, inspection: inspect }, Boolean(values.json));
+          const plan = ctrl.planAndExecuteSelfImprovement(storage, repoRoot, {
+            maxFindings: values.max ? Number(values.max) : 3,
+            enqueue: Boolean(values.enqueue),
+            apply: Boolean(values.apply),
+            dryRun: Boolean(values["dry-run"]),
+            forceAllowPolicy: Boolean(values.force),
+          });
+          outputResult({ coordinator: coord, ...plan }, Boolean(values.json));
         } else {
-          throw new Error("Usage: self inspect|improve|verify");
+          throw new Error("Usage: self inspect|improve|verify [--enqueue] [--apply] [--dry-run] [--max N]");
         }
       } finally {
         storage.close();
@@ -544,6 +563,27 @@ export async function runV1Command(rawCommand: string, args: string[]): Promise<
       } else {
         throw new Error("Usage: config show|explain|migrate [--global]");
       }
+      return true;
+    }
+
+    case "eval-coding": {
+      const { values } = parseCommon(args, {
+        fixture: { type: "string" },
+        skill: { type: "string" },
+        host: { type: "string" },
+        list: { type: "boolean" },
+      });
+      const repoRoot = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
+      if (values.list) {
+        outputResult({ fixtures: listCodingFixtures(repoRoot) }, Boolean(values.json));
+        return true;
+      }
+      const report = await runCodingEvalSuite(repoRoot, {
+        fixtureId: values.fixture ? String(values.fixture) : undefined,
+        skill: values.skill ? String(values.skill) : undefined,
+        host: values.host ? String(values.host) : undefined,
+      });
+      outputResult(report, Boolean(values.json));
       return true;
     }
 

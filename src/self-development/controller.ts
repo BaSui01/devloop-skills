@@ -8,6 +8,7 @@ import { PromotionManager } from "../deployment/manager.js";
 import { createIsolatedExperimentWorkspace } from "../experiments/engine.js";
 import { PolicyEngine } from "../governance/policy-engine.js";
 import { RecoveryKernel } from "../recovery/kernel.js";
+import { PersistentTaskQueue } from "../runtime/queue.js";
 import type { StorageHandle } from "../storage/store.js";
 
 export interface SelfInspectionFinding {
@@ -454,5 +455,76 @@ export class SelfDevelopmentController {
     } finally {
       ws.cleanup();
     }
+  }
+
+  planAndExecuteSelfImprovement(
+    storage: StorageHandle,
+    repoRoot: string,
+    options: {
+      maxFindings?: number;
+      enqueue?: boolean;
+      apply?: boolean;
+      dryRun?: boolean;
+      patchGenerator?: (finding: SelfInspectionFinding, repoRoot: string) => SelfModificationPatch[] | null;
+      testPattern?: string;
+      devloopHome?: string;
+      forceAllowPolicy?: boolean;
+    } = {}
+  ): {
+    inspection: SelfInspectionReport;
+    selectedFindings: SelfInspectionFinding[];
+    enqueuedTaskIds: string[];
+    results: SelfDevelopmentResult[];
+  } {
+    const inspection = this.inspectSelfSource(repoRoot, storage);
+    const rankWeight: Record<SelfInspectionFinding["severity"], number> = {
+      high: 3,
+      medium: 2,
+      low: 1,
+    };
+    const selectedFindings = [...inspection.findings]
+      .sort((a, b) => rankWeight[b.severity] - rankWeight[a.severity])
+      .slice(0, Math.max(1, options.maxFindings ?? 3));
+
+    const enqueuedTaskIds: string[] = [];
+    if (options.enqueue) {
+      const queue = new PersistentTaskQueue();
+      for (const f of selectedFindings) {
+        const res = queue.enqueue(storage, {
+          goal: `Self-improve [${f.category}] in ${f.file}: ${f.summary}`,
+          mode: "autonomous",
+          priority: f.severity === "high" ? 200 : f.severity === "medium" ? 150 : 100,
+          scope: f.file === "runtime" ? ["src"] : [f.file],
+          criteria: f.acceptanceCriteria,
+          idempotencyKey: `self-improve:${f.id}`,
+          trigger: "self-development-controller",
+        });
+        enqueuedTaskIds.push(res.taskId);
+      }
+    }
+
+    const results: SelfDevelopmentResult[] = [];
+    if (options.apply && options.patchGenerator) {
+      for (const f of selectedFindings) {
+        const patches = options.patchGenerator(f, repoRoot);
+        if (!patches || !patches.length) continue;
+        results.push(
+          this.developAndVerifyImprovement(storage, repoRoot, patches, {
+            applyToRepo: !options.dryRun,
+            testPattern: options.testPattern,
+            devloopHome: options.devloopHome,
+            forceAllowPolicy: options.forceAllowPolicy,
+            versionTag: `self-${f.id}`,
+          })
+        );
+      }
+    }
+
+    return {
+      inspection,
+      selectedFindings,
+      enqueuedTaskIds,
+      results,
+    };
   }
 }

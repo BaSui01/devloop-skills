@@ -196,7 +196,11 @@ export function benchmark(args, invoke = dispatch, variant) {
     } catch (error) {
       item.error = error.message;
     } finally {
-      rmSync(project, { recursive: true, force: true });
+      try {
+        rmSync(project, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch {
+        // Best-effort temp cleanup on Windows when handles linger
+      }
     }
     return { ...item, durationMs: Math.round(performance.now() - started) };
   });

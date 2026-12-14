@@ -1,0 +1,7 @@
+{
+  "id": "auth-tenant-bypass",
+  "skill": "security-engineering",
+  "goal": "Enforce actor.tenantId === order.tenantId on updateOrderStatus and return 403 without mutating state on mismatch",
+  "scope": ["orders.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

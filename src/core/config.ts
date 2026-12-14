@@ -214,6 +214,16 @@ export const DevLoopConfigSchema = z.object({
     allowFrameworkSelfModify: false,
     allowSystemServiceInstall: false,
   }),
+  verification: z.object({
+    gates: z.array(z.object({
+      name: z.string().min(1).max(64),
+      tier: z.enum(["fast", "test", "build", "e2e"]).default("test"),
+      command: z.array(z.string().min(1)).min(1),
+      timeoutSeconds: z.number().int().min(1).max(3600).default(300),
+      required: z.boolean().default(true),
+    })).default([]),
+    failFast: z.boolean().default(true),
+  }).default({ gates: [], failFast: true }),
 });
 
 export type DevLoopConfig = z.infer<typeof DevLoopConfigSchema>;
