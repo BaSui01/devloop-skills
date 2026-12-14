@@ -20,9 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Build TypeScript and copy assets
+        run: npm run build
       - name: Validate skills
         run: node bin/cli.mjs validate
-      - run: npm ci --ignore-scripts
       - name: Verify decision notes
         run: node scripts/verify-notes.mjs
       - name: Run CLI & cross-OS sync tests

@@ -1,9 +1,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { readField } from "./skill-frontmatter.mjs";
+import { checkUpstream, upstreamSkillIds } from "./upstream-skills.mjs";
 
 const root = process.argv[2] ? process.argv[2] : process.cwd();
 const skillsDir = join(root, "skills");
-const errors = [];
+const errors = [...checkUpstream(root)];
+const upstream = new Set(upstreamSkillIds(root));
 
 const skillIds = readdirSync(skillsDir).filter((entry) =>
   statSync(join(skillsDir, entry)).isDirectory(),
@@ -13,12 +16,12 @@ if (skillIds.length === 0) {
 }
 
 const readmes = [];
-for (const name of ["README.md", "README.zh-CN.md"]) {
+for (const name of ["README.md", "README.zh-CN.md", "SKILL_SOURCES.md"]) {
   const file = join(root, name);
   if (existsSync(file)) {
     readmes.push({ name, text: readFileSync(file, "utf8") });
-  } else if (name === "README.md") {
-    errors.push("README.md: file is missing");
+  } else if (name !== "README.zh-CN.md") {
+    errors.push(`${name}: file is missing`);
   }
 }
 
@@ -72,14 +75,14 @@ for (const id of skillIds) {
     .exec(frontmatter)?.[1]
     ?.trim()
     .replace(/^["']|["']$/g, "");
-  const descriptionRaw = /^description:\s*(.*)$/m.exec(frontmatter)?.[1]?.trim() ?? "";
-  const description = descriptionRaw.replace(/^["']|["']$/g, "");
+  const { raw: descriptionRaw, value: description } = readField(frontmatter, "description");
   const enable = /^enable:\s*(.*)$/m.exec(frontmatter)?.[1]?.trim() ?? "";
 
   if (enable && !/^(true|false)$/i.test(enable)) {
     errors.push(`${id}: enable must be true or false`);
   }
-  if (descriptionRaw.startsWith("|") || descriptionRaw.startsWith(">")) {
+  // Upstream skills keep their published YAML block descriptions verbatim.
+  if (!upstream.has(id) && (descriptionRaw.startsWith("|") || descriptionRaw.startsWith(">"))) {
     errors.push(`${id}: description must be a single line`);
   }
 
@@ -90,8 +93,8 @@ for (const id of skillIds) {
     errors.push(`${id}: description is missing`);
   } else if (description.length < 40) {
     errors.push(`${id}: description is too short to be a trigger`);
-  } else if (description.length > 600) {
-    errors.push(`${id}: description is longer than 600 characters`);
+  } else if (description.length > (upstream.has(id) ? 1024 : 600)) {
+    errors.push(`${id}: description is longer than ${upstream.has(id) ? 1024 : 600} characters`);
   }
 
   for (const { name: readmeName, text: readme } of readmes) {

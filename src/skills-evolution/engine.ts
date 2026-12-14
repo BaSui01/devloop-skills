@@ -36,6 +36,33 @@ const MAX_SKILL_BYTES = 64 * 1024;
 const RECOMMENDED_SKILL_BYTES = 12 * 1024;
 const MAX_GROWTH_RATIO = 0.35;
 
+function readDescription(fm: string): string {
+  const lines = fm.split("\n");
+  const index = lines.findIndex((line) => line.startsWith("description:"));
+  if (index === -1) return "";
+  const raw = lines[index].slice("description:".length).trim();
+  if (!/^[|>][+-]?$/.test(raw)) return raw.replace(/^["']|["']$/g, "");
+  const block: string[] = [];
+  for (const line of lines.slice(index + 1)) {
+    if (line.trim() && !/^\s/.test(line)) break;
+    block.push(line.trim());
+  }
+  return block.join(raw.startsWith(">") ? " " : "\n").trim();
+}
+
+// Skills listed in upstream-skills.json are third-party copies kept verbatim;
+// self-evolution must never rewrite them.
+export function upstreamSkillIds(projectRoot: string): Set<string> {
+  const file = join(projectRoot, "upstream-skills.json");
+  if (!existsSync(file)) return new Set();
+  try {
+    const manifest = JSON.parse(readFileSync(file, "utf8")) as { skills?: Array<{ id?: unknown }> };
+    return new Set((manifest.skills ?? []).map((s) => s.id).filter((id): id is string => typeof id === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
 function parseSkillMarkdown(content: string): {
   frontmatterRaw: string;
   name: string;
@@ -49,7 +76,7 @@ function parseSkillMarkdown(content: string): {
   }
   const fm = m[1];
   const name = /^name:\s*(.+)$/m.exec(fm)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
-  const description = /^description:\s*(.+)$/m.exec(fm)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
+  const description = readDescription(fm);
   return { frontmatterRaw: fm, name, description, body: m[2] ?? "" };
 }
 
@@ -135,6 +162,9 @@ export class SkillEvolutionEngine {
     afterContent: string
   ): SkillQualityGateReport {
     const reasons: string[] = [];
+    if (upstreamSkillIds(projectRoot).has(skillId)) {
+      reasons.push(`Skill "${skillId}" is vendored verbatim from upstream; update it with npm run skills:upstream`);
+    }
     const { name, description, body } = parseSkillMarkdown(afterContent);
     if (name !== skillId) reasons.push(`Frontmatter name "${name}" does not match "${skillId}"`);
     if (!description || description.length < 20 || description.length > 600 || description.includes("\n")) {
@@ -186,6 +216,7 @@ export class SkillEvolutionEngine {
   ): SkillCandidateSpec[] {
     const skillFile = join(storage.projectRoot, "skills", skillId, "SKILL.md");
     if (!existsSync(skillFile)) throw new Error(`Skill not found: ${skillId}`);
+    if (upstreamSkillIds(storage.projectRoot).has(skillId)) return [];
     const beforeContent = readFileSync(skillFile, "utf8");
     const { frontmatterRaw, description, body } = parseSkillMarkdown(beforeContent);
     const audit = this.auditSkill(storage.projectRoot, skillId, beforeContent);
@@ -623,8 +654,9 @@ export class SkillEvolutionEngine {
   listBundledSkillIds(projectRoot: string): string[] {
     const dir = join(projectRoot, "skills");
     if (!existsSync(dir)) return [];
+    const upstream = upstreamSkillIds(projectRoot);
     return readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, "SKILL.md")))
+      .filter((d) => d.isDirectory() && !upstream.has(d.name) && existsSync(join(dir, d.name, "SKILL.md")))
       .map((d) => d.name)
       .sort();
   }

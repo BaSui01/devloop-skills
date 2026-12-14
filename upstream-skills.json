@@ -1,0 +1,20 @@
+{
+  "description": "Third-party skills vendored verbatim. Do not edit these skill folders by hand; run `npm run skills:upstream -- sync <id> [--ref main]`. localFiles are DevLoop host metadata added beside the upstream files and excluded from the digest.",
+  "skills": [
+    {
+      "id": "modern-web-guidance",
+      "name": "Modern Web Guidance",
+      "author": "Google Chrome",
+      "repository": "https://github.com/GoogleChrome/modern-web-guidance",
+      "path": "skills/modern-web-guidance",
+      "homepage": "https://developer.chrome.com/docs/modern-web-guidance",
+      "commit": "583b65a74d801452949eee62242c1e432b804b1e",
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/modern-web-guidance/LICENSE",
+      "localFiles": [
+        "agents/openai.yaml"
+      ],
+      "digest": "07e16400d9b56b4965dac8b01730c9effbc2ca9ab38f46e402bbe082cc51a5de"
+    }
+  ]
+}

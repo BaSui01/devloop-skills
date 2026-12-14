@@ -6,6 +6,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathS
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readDescription } from "../../scripts/skill-frontmatter.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -43,8 +44,8 @@ function catalog(revision) {
       assert(lstatSync(target).isFile() && realpathSync(target) === target, "Missing or linked resource " + name);
       return readFileSync(target, "utf8");
     }
-    const entry = read("SKILL.md");
-    const description = /^description: (.+)$/m.exec(entry)?.[1];
+    const entry = read("SKILL.md").replace(/\r\n/g, "\n");
+    const description = readDescription(entry);
     assert(description && entry.includes("name: " + id + "\n"), id);
     const refs = {};
     for (const [, path] of entry.matchAll(/\]\(((?:references|scripts)\/[^)]+)\)/g)) {

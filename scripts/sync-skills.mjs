@@ -13,8 +13,9 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readDescription } from "./skill-frontmatter.mjs";
 import { selectAdapters } from "./adapters/index.mjs";
-import { analyzeProject } from "./context.mjs";
+import { analyzeProject } from "../dist/context/project-context.js";
 import { readOwnership, reconcile, writeLock } from "./managed-files.mjs";
 import { applyRules, inspectRules } from "./workflow-rules.mjs";
 
@@ -134,9 +135,8 @@ export function listAvailableSkills() {
 }
 
 export function readSkillMeta(id) {
-  const text = readFileSync(join(skillsSourceDir, id, "SKILL.md"), "utf8").replace(/\r\n/g, "\n");
-  const desc = /^description:\s*(.+)$/m.exec(text)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
-  return { id, description: desc };
+  const text = readFileSync(join(skillsSourceDir, id, "SKILL.md"), "utf8");
+  return { id, description: readDescription(text) };
 }
 
 export function resolveEffectiveMode(mode) {
