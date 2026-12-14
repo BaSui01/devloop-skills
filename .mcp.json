@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "devloop": {
+      "command": "npx",
+      "args": ["-y", "devloop-skills", "mcp", "serve"]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 <!-- devloop-skills:project:start -->
-## DevLoop 项目入口
+## DevLoop Project Entry
 
-以当前请求和仓库、目标模块的手写约定为准。开发或排错时按需查阅 `.agents/rules/project-guide.md` 和 `.agents/rules/devloop-workflow.md`。同一任务只执行一次适用流程。
+Follow the current request and handwritten conventions in the repository and target module. For development or debugging, check `.agents/rules/project-guide.md` and `.agents/rules/devloop-workflow.md`, then route to installed skills (`autonomous-development`, `plan-execute`, `diagnosing-bugs`, `ui-verification`, `code-review`, `retro`). Run the applicable workflow once per task.
 <!-- devloop-skills:project:end -->

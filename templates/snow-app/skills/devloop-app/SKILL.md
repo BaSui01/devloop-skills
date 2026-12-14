@@ -14,3 +14,9 @@ For requested desktop registration use config-manage list/get for the current pr
 Read .snow/devloop-app/setup.json for roles and devloop-skills snow-app setup --json for hook definitions.
 Merge project-specific scope=subAgents and scope=hooks with action=set. Preserve existing settings, use only available tool IDs,
 then read back each entry with action=get. Never write SQLite files directly. Desktop activation is separate from Snow CLI.
+
+## Closed-loop skill routing in Snow App
+- Multi-step implementation: pair `task_dispatch` with `autonomous-development` / `plan-execute`.
+- Bugs or regressions: route to `diagnosing-bugs` and run `verification_run`.
+- Pre-completion gate: run `review_changes` (`code-review`) and `testing-engineering`.
+- Post-task feedback: persist lessons via `memory_record` (`continuous-learning`), `retro`, or `handoff`.

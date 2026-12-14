@@ -1,5 +1,8 @@
 <!-- devloop-skills:workflow:start -->
-## DevLoop 全局默认
+## DevLoop Global Defaults
 
-以下建议仅在没有 DevLoop 项目入口时适用。开发或排错时，先核对已有实现与测试，按需使用已安装的技能，验证结果并说明未验证项。普通问答直接回答。
+Apply these defaults only when no DevLoop project entry exists. For development or debugging, verify existing code and tests first and route to installed skills by task type (answer pure questions directly):
+- Multi-step implementation or refactoring: load `autonomous-development` / `plan-execute`, route by stack to specialist skills, and close with verification, `code-review`, and feedback.
+- Bug triage or regressions: load `diagnosing-bugs`; for UI verification load `ui-verification` / `browser-devtools-debugging`.
+- Post-task learning & improvement: use `decision-notes`, `continuous-learning`, `retro`, and `skill-evolution` as warranted.
 <!-- devloop-skills:workflow:end -->

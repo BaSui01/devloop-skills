@@ -1,0 +1,15 @@
+{
+  "devloop-lifecycle": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/antigravity-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

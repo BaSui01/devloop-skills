@@ -14,3 +14,4 @@ devloop-skills-*.tgz
 .snow/
 AGENTS.md
 ROLE.md
+.agents/hooks.json

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -38,14 +38,14 @@ export const antigravityAdapter = {
   displayName: "Antigravity",
 
   skillsDir(scope, projectDir) {
-    return scope === "global"
-      ? join(resolveGeminiHomes().geminiConfigHome, "skills")
-      : join(projectDir, ".agents", "skills");
+    if (scope !== "global") return join(projectDir, ".agents", "skills");
+    const dir = join(resolveGeminiHomes().geminiConfigHome, "skills");
+    return existsSync(dir) ? realpathSync(dir) : dir;
   },
 
   ruleFiles(scope, projectDir) {
     if (scope === "global") {
-      return [{ name: "antigravity", file: join(resolveGeminiHomes().geminiHome, "GEMINI.md") }];
+      return [{ name: "antigravity", file: join(resolveGeminiHomes().geminiConfigHome, "GEMINI.md") }];
     }
     return [{ name: "antigravity+codex", file: join(projectDir, "AGENTS.md") }];
   },

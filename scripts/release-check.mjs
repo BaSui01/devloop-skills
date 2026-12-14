@@ -9,11 +9,19 @@ const repoRoot = resolve(__dirname, "..");
 
 const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
 const plugin = JSON.parse(readFileSync(join(repoRoot, "plugin.json"), "utf8"));
+const codexPlugin = JSON.parse(readFileSync(join(repoRoot, ".codex-plugin", "plugin.json"), "utf8"));
+const snowAppPlugin = JSON.parse(readFileSync(join(repoRoot, "templates", "snow-app", "plugin.json"), "utf8"));
 const changelog = readFileSync(join(repoRoot, "CHANGELOG.md"), "utf8");
 
-if (pkg.version !== plugin.version) {
-  console.error(`Version mismatch: package.json=${pkg.version}, plugin.json=${plugin.version}`);
-  process.exit(1);
+for (const [name, manifest] of [
+  ["plugin.json", plugin],
+  [".codex-plugin/plugin.json", codexPlugin],
+  ["templates/snow-app/plugin.json", snowAppPlugin],
+]) {
+  if (pkg.version !== manifest.version) {
+    console.error(`Version mismatch: package.json=${pkg.version}, ${name}=${manifest.version}`);
+    process.exit(1);
+  }
 }
 
 if (!changelog.includes(`## [${pkg.version}]`)) {
