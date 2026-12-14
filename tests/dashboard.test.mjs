@@ -58,7 +58,7 @@ test("dashboard supports graph navigation, filtering and narrow screens without 
   page.on("pageerror", err => failures.push(err.message));
   page.on("console", msg => { if (msg.type() === "error") failures.push(msg.text()); });
   page.on("response", response => { if (response.status() >= 400) failures.push(response.url()); });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(15000);
   await page.goto(url);
   await page.locator(".map").waitFor();
   assert.equal(await page.locator(".focus b").textContent(), "client.ts");

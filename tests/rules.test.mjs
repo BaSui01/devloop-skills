@@ -42,10 +42,10 @@ for (const first of ["project", "global"]) {
     sync(first === "global" ? "project" : "global");
     const workflow = read(".agents/rules/devloop-workflow.md");
     const entries = [["../user/codex/AGENTS.md", "AGENTS.md"], ["../user/snow/ROLE.md", "ROLE.md"],
-      ["../user/gemini/GEMINI.md", "AGENTS.md"]];
+      ["../user/gemini/config/GEMINI.md", "AGENTS.md"]];
     for (const [personal, local] of entries) {
-      assert.match(read(personal), /DevLoop 全局默认/);
-      assert.match(read(local), /DevLoop 项目入口/);
+      assert.match(read(personal), /DevLoop Global Defaults/);
+      assert.match(read(local), /DevLoop Project Entry/);
       assert.match(read(local), /\.agents\/rules\/devloop-workflow\.md/);
       assert.doesNotMatch(read(personal) + read(local), /devloop-skills audit/);
     }

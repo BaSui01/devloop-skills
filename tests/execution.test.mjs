@@ -102,8 +102,9 @@ test("cost and elapsed time are capped even when a host fails before checking", 
   task("cancel", "--reason", "new test");
   const before = Date.now;
   try {
-    const after = before() + 15000;
+    let after = 0;
     await assert.rejects(() => run(["another", "--max-seconds", "5"], () => {
+      after = before() + 15000;
       Date.now = () => after;
       return ready("padded order identifier");
     }), /deadline/);

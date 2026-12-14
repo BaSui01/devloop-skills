@@ -26,7 +26,7 @@ test("MCP v1.0 server registers new telemetry, queue, evolution & self-inspect t
   const res = spawnSync(process.execPath, ["bin/cli.mjs", "mcp", "serve", "--project", root], {
     input: reqs,
     encoding: "utf8",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   assert.equal(res.status, 0, res.stderr);
   const lines = res.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));

@@ -72,7 +72,7 @@ test("global sync with rules and hooks is idempotent across isolated homes", () 
 
     for (const ruleFile of [
       join(process.env.SNOW_HOME, "ROLE.md"),
-      join(process.env.GEMINI_HOME, "GEMINI.md"),
+      join(process.env.GEMINI_CONFIG_DIR, "GEMINI.md"),
       join(process.env.CODEX_HOME, "AGENTS.md"),
     ]) {
       const text = readFileSync(ruleFile, "utf8");

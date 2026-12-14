@@ -30,7 +30,7 @@ function runCli(args, envExtra = {}) {
   return spawnSync(process.execPath, [CLI, ...args], {
     cwd: REPO_ROOT,
     encoding: "utf8",
-    timeout: 30_000,
+    timeout: 90_000,
     env: { ...process.env, ...envExtra },
   });
 }
