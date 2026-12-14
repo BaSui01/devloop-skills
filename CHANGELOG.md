@@ -4,13 +4,25 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
-### Changed
-
-- `modern-web-guidance` is now a verbatim copy of [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/583b65a74d801452949eee62242c1e432b804b1e/skills/modern-web-guidance) (Apache-2.0): the upstream `SKILL.md` with its `npx modern-web-guidance` search/retrieve workflow and all 215 guides. `upstream-skills.json` pins the commit and a content digest; `npm run skills:upstream -- check|sync` verifies or refreshes it, and self-evolution never rewrites vendored skills.
+## [1.2.0] - 2026-12-14
 
 ### Added
 
-- [SKILL_SOURCES.md](SKILL_SOURCES.md) records the origin of every skill and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) the redistributed material. `npm run validate` fails when a skill has no recorded source or a vendored skill drifts from upstream.
+- **CodeGraph v2 Engine**: Replaced legacy graph/context/watch scripts with a TypeScript CodeGraph v2 engine integrated across CLI, MCP (`graph_*` tools), dashboard, and project knowledge.
+- **Closed-Loop v2 Execution Stack**: Tiered verification gates (`detectDefaultVerificationGates`, `failFast`), queue task executor with retry-exhausted handoff memos, workflow guard (`checkDestructiveGit`, `checkDebugDiagnosisGate`, `validateSubagentReceipt`, `evaluateStopGate`) with Antigravity hook (`scripts/antigravity-hook.mjs`, `hooks.json`), read-only/writable MCP guard & verification tools, stack-aware skill routing, evidence-based `H_GENERATED` skill synthesizer, idempotent `self improve --enqueue`, and 4 coding evaluation fixtures (`devloop-skills eval-coding`).
+- **Expanded Skills Catalog (38 Skills)**: Added `nodejs-typescript-engineering` and `git-pr-delivery`, 5 executable static probe scripts, per-skill icons and checklists, and `validate-skills` loop/link integrity checks.
+- **Skill Provenance & Plugin Manifests**: Added [SKILL_SOURCES.md](SKILL_SOURCES.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), `.codex-plugin/plugin.json`, `.mcp.json`, `hooks.json`, and `assets/logo.svg`.
+
+### Changed
+
+- `modern-web-guidance` is now a verbatim copy of [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/583b65a74d801452949eee62242c1e432b804b1e/skills/modern-web-guidance) (Apache-2.0): the upstream `SKILL.md` with its `npx modern-web-guidance` search/retrieve workflow and all 215 guides. `upstream-skills.json` pins the commit and a content digest; `npm run skills:upstream -- check|sync` verifies or refreshes it, and self-evolution never rewrites vendored skills.
+- Redesigned Dashboard WebUI with closed-loop hero status, Skills catalog matrix (`#skills`), tiered gates, coding evals, handoffs, queued tasks, SSE `/api/events/stream`, `Cmd+K` command palette, and mobile-safe layout.
+- Recorded real `skillsUsed` and `gatesRun` attribution in SQLite `skill_usage` and `tasks.feedback_json`.
+- Standardized global/project rule templates in English and aligned Antigravity global config (`GEMINI_CONFIG_DIR/GEMINI.md`, symlink-resolved skills directory).
+
+### Fixed
+
+- Hardened parallel test timeouts and deadline clock simulation across `execution`, `dashboard`, and `v1-dashboard-mcp` suites; added best-effort Windows temp cleanup in benchmarks.
 
 ## [1.1.0] - 2026-12-13
 

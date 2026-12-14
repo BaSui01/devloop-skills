@@ -5,7 +5,7 @@
     "default": "Find code, plan changes and inspect DevLoop evidence in a local workspace.",
     "zh-CN": "在本地工作区检索代码图谱、规划变更、执行闭环验证与任务恢复。"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "tool",
   "renderMode": "esm",
   "entry": "index.js",
