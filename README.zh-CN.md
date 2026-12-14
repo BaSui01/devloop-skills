@@ -124,7 +124,9 @@ DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`Pol
 
 在源码仓库运行 `node evals/skills/compare.mjs` 可离线检查场景覆盖和技能引用。[评测指南](https://github.com/BaSui01/devloop-skills/tree/main/evals/skills)说明了如何按需调用真实模型，以及各项结果能证明什么。
 
-每个技能在自己的目录内提供判断依据和案例。需要时再查阅[React 请求竞态](skills/react-typescript-engineering/references/data-and-rendering.md)、[参考页面选择](skills/design-system/references/screen-map.md)、[Web 平台能力选型](skills/modern-web-guidance/references/platform-decisions.md)、[浏览器测量](skills/ui-verification/references/browser-probes.md)和[运行时排查](skills/browser-devtools-debugging/references/runtime-triage.md)。指南内标明了本次参考的社区资料，单独安装技能后也能离线使用。
+每个技能在自己的目录内提供判断依据和案例。需要时再查阅[React 请求竞态](skills/react-typescript-engineering/references/data-and-rendering.md)、[参考页面选择](skills/design-system/references/screen-map.md)、[Web 平台能力选型](skills/modern-web-guidance/guides/ui-components/navigation-drawer.md)、[浏览器测量](skills/ui-verification/references/browser-probes.md)和[运行时排查](skills/browser-devtools-debugging/references/runtime-triage.md)。指南内标明了本次参考的社区资料，单独安装技能后也能离线使用。
+
+**技能出处。** [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) 原样引入自 [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/main/skills/modern-web-guidance)（Apache-2.0），固定提交与内容摘要记录在 [upstream-skills.json](upstream-skills.json)，可用 `npm run skills:upstream -- sync modern-web-guidance --ref main` 同步上游。其余技能均为 DevLoop 原创。每个技能的出处与参考资料见 [SKILL_SOURCES.md](SKILL_SOURCES.md)，再分发的第三方内容见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 | 技能 | 职责 | 输出 |
 | --- | --- | --- |
@@ -159,7 +161,7 @@ DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`Pol
 | [`technical-debt`](skills/technical-debt/SKILL.md) | 技术债分析和治理排序 | 按变更频率、缺陷与成本排优先级 |
 | [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | 维护文档与示例 | 验证命令、链接与版本差异 |
 | [`retro`](skills/retro/SKILL.md) | 「复盘」「有什么可改进」 | 环境改进建议，最严重的排在前面 |
-| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | 开发或审查 Web UI、HTML、CSS 或浏览器 API | 原生控件、无障碍检查与浏览器兼容方案 |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | HTML、CSS 与前端 JS 开发（上游：Google Chrome） | 通过 `npx modern-web-guidance` 检索并获取 215 篇精选指南，附 Baseline 兼容回退 |
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React 与 TypeScript 的数据、组件和构建优化 | 类型边界、请求依赖、状态归属与渲染开销验证 |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | 调试运行中的网页、React 组件树、LCP 或内存泄漏 | 通过 DevTools MCP / Playwright 采集 Console、Network 与性能追踪 |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go 或 Java（Spring Boot）后端服务开发 | 模块边界、事务与幂等、结构化错误处理与并发安全 |
@@ -219,4 +221,4 @@ node scripts/sync-skills.mjs --target all --scope global --mode auto
 
 ## 贡献和发布
 
-技能正文采用英语。新增技能时同步维护两份 README、Codex 元数据与正反例。运行 `npm test` 和 `npm run release:check`。更多信息见 [贡献指南](CONTRIBUTING.md)、[更新记录](CHANGELOG.md) 和 [MIT 许可证](LICENSE)。
+技能正文采用英语。新增技能时同步维护两份 README、Codex 元数据与正反例。运行 `npm test` 和 `npm run release:check`。新增技能须在 [SKILL_SOURCES.md](SKILL_SOURCES.md) 标明出处，第三方技能通过 [upstream-skills.json](upstream-skills.json) 原样引入。更多信息见 [贡献指南](CONTRIBUTING.md)、[更新记录](CHANGELOG.md)、[第三方声明](THIRD_PARTY_NOTICES.md) 和 [MIT 许可证](LICENSE)。

@@ -47,10 +47,11 @@ test("Snow App plugin serves its bound project through real MCP, without activat
   assert.ok(existsSync(join(item.path,manifest.entry)));
   assert.ok(existsSync(join(item.path,manifest.skills[0],"SKILL.md")));
   const {call,names}=await connect(t,manifest.mcpServers.devloop);
-  assert.ok(names.includes("business_trace") && names.includes("project_context"));
+  assert.ok(names.includes("business_trace") && names.includes("project_context") && names.includes("graph_explore") && names.includes("graph_impact"));
+  assert.ok(!names.includes("memory_record") && !names.includes("design_compare"));
   assert.equal((await call("project_analyze")).root,realpathSync(root));
   assert.equal(Object.keys((await call("snow_app_setup")).subAgents).length,8);
-  assert.match((await call("memory_record",{text:"Unauthorised"})).error,/read-only/i);
+  assert.match((await call("memory_record",{text:"Unauthorised"})).error,/not found/i);
   const pending=cli("run","Update order formatting","--host","snow-app","--scope","order.js","--","node","-v");
   assert.match(pending,/Awaiting Snow App/);
   assert.throws(()=>cli("task","check","--","node","--help"),/original check command/);

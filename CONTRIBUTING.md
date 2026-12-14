@@ -17,7 +17,11 @@ Thanks for improving these skills. Keep the bar high: a skill is a procedure, no
 3. Write the body in English, in the imperative, with concrete steps and stop conditions.
 4. Keep one skill to one job. If it needs another skill, load it by name instead of copying its text.
 5. Do not encode machine-specific paths, credentials, tokens, or private project names.
-6. Add the skill to the table in `README.md`.
+6. Add the skill to the table in `README.md` and record its source in `SKILL_SOURCES.md`: original work and the references that informed it, or the upstream it was copied from.
+
+## Vendor a third-party skill
+
+Copy third-party skills verbatim, never rewritten. Add an entry to `upstream-skills.json` (`id`, `repository`, `path`, `commit`, `license`, `licenseFile`, `localFiles`), run `npm run skills:upstream -- sync <id>` to fetch the pinned folder and license, then credit it in `SKILL_SOURCES.md` and `THIRD_PARTY_NOTICES.md`. Only files listed in `localFiles` (such as `agents/openai.yaml`) may be added locally. `npm run validate` rejects any other drift; refresh with `--ref main`.
 
 ## Record a decision
 

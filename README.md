@@ -106,7 +106,9 @@ For Go and Spring Boot, see [request lifetimes](skills/backend-engineering/refer
 
 From a source checkout, run `node evals/skills/compare.mjs` to check scenario coverage and linked resources offline. The [evaluation guide](https://github.com/BaSui01/devloop-skills/tree/main/evals/skills) describes the opt-in live comparison and what its scores measure.
 
-Each skill keeps its decisions and examples in its own directory. Follow the linked guides when needed, for example [React request races](skills/react-typescript-engineering/references/data-and-rendering.md), [reference screens](skills/design-system/references/screen-map.md), [web platform choices](skills/modern-web-guidance/references/platform-decisions.md), [browser probes](skills/ui-verification/references/browser-probes.md) and [runtime triage](skills/browser-devtools-debugging/references/runtime-triage.md). The guides credit community practices and work without installing the cited skills.
+Each skill keeps its decisions and examples in its own directory. Follow the linked guides when needed, for example [React request races](skills/react-typescript-engineering/references/data-and-rendering.md), [reference screens](skills/design-system/references/screen-map.md), [web platform choices](skills/modern-web-guidance/guides/ui-components/navigation-drawer.md), [browser probes](skills/ui-verification/references/browser-probes.md) and [runtime triage](skills/browser-devtools-debugging/references/runtime-triage.md). The guides credit community practices and work without installing the cited skills.
+
+**Sources.** [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) is a verbatim copy of [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/main/skills/modern-web-guidance) (Apache-2.0), pinned and digest-checked in [upstream-skills.json](upstream-skills.json); refresh it with `npm run skills:upstream -- sync modern-web-guidance --ref main`. All other skills are original DevLoop work. [SKILL_SOURCES.md](SKILL_SOURCES.md) lists the origin and references of every skill, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) covers redistributed material.
 
 | Skill | Use for | Output |
 | --- | --- | --- |
@@ -141,7 +143,7 @@ Each skill keeps its decisions and examples in its own directory. Follow the lin
 | [`technical-debt`](skills/technical-debt/SKILL.md) | prioritizing maintenance work or investigating long-term architecture drift | Rank maintenance work by measured risk and effort |
 | [`documentation-engineering`](skills/documentation-engineering/SKILL.md) | changing user-facing documentation, reviewing examples or reconciling stale instructions with a release | Check examples and reconcile docs with shipped behavior |
 | [`retro`](skills/retro/SKILL.md) | "retro", "what should we improve" | Environment improvements, most severe first |
-| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | Building or reviewing web UI, HTML, CSS, or browser APIs | Native controls, accessibility checks and browser fallbacks |
+| [`modern-web-guidance`](skills/modern-web-guidance/SKILL.md) | HTML, CSS and client-side JS work (upstream: Google Chrome) | Searches and retrieves 215 curated guides via `npx modern-web-guidance`, with Baseline fallbacks |
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | React and TypeScript data, components and bundles | Typed boundaries, request dependencies, state ownership and measured render costs |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | Live browser, React DevTools, LCP, or memory debugging | Console/Network triage, React tree inspection, performance traces via DevTools MCP or Playwright |
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | Go or Java (Spring Boot) backend development | Clean module boundaries, transactions, idempotency, error handling, test gates |
@@ -201,4 +203,4 @@ node scripts/sync-skills.mjs --target all --scope global --mode auto
 
 ## Contributing and releases
 
-Write skills in English and update both README files, Codex metadata and representative scenarios. Run `npm test` and `npm run release:check`. See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and the [MIT license](LICENSE).
+Write skills in English and update both README files, Codex metadata and representative scenarios. Run `npm test` and `npm run release:check`. Credit the source of any new skill in [SKILL_SOURCES.md](SKILL_SOURCES.md); vendor third-party skills verbatim through [upstream-skills.json](upstream-skills.json). See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [MIT license](LICENSE).

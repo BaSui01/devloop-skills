@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { benchmark } from "../scripts/benchmark.mjs";
-import { analyzeProject } from "../scripts/context.mjs";
+import { analyzeProject } from "../dist/context/project-context.js";
 import { executeTask } from "../scripts/tasks.mjs";
 
 test("offline suite checks four independent behaviors without invoking a model", () => {

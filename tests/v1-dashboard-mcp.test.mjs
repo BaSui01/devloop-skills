@@ -44,11 +44,30 @@ test("MCP v1.0 server registers new telemetry, queue, evolution & self-inspect t
     "generations_list",
     "versions_list",
     "self_inspect",
-    "queue_enqueue",
-    "autonomy_once",
-    "evolve_rollback",
+    "graph_explore",
+    "graph_search",
+    "graph_node",
+    "graph_callers",
+    "graph_callees",
+    "graph_impact",
+    "graph_cycles",
   ]) {
     assert.ok(toolNames.includes(expected), `Missing MCP tool: ${expected}`);
+  }
+  for (const forbiddenReadOnly of ["queue_enqueue", "autonomy_once", "evolve_rollback", "task_create", "memory_record", "design_compare", "graph_enrich"]) {
+    assert.ok(!toolNames.includes(forbiddenReadOnly), `Write/browser tool leaked in read-only tools/list: ${forbiddenReadOnly}`);
+  }
+
+  // With --allow-write, write tools must appear in tools/list
+  const rwListRes = spawnSync(process.execPath, ["bin/cli.mjs", "mcp", "serve", "--project", root, "--allow-write"], {
+    input: reqs,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  assert.equal(rwListRes.status, 0, rwListRes.stderr);
+  const rwNames = rwListRes.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l)).find((l) => l.id === 2).result.tools.map((tool) => tool.name);
+  for (const writeTool of ["queue_enqueue", "autonomy_once", "evolve_rollback", "graph_enrich"]) {
+    assert.ok(rwNames.includes(writeTool), `Missing write MCP tool under --allow-write: ${writeTool}`);
   }
 });
 

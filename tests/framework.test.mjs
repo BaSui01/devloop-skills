@@ -72,11 +72,11 @@ test("Snow installed hook validates actual notes and checks implementation recei
   evidence(receipt, 2);
 });
 
-test("host repair gets the actual failure and a passing rerun closes the task", (t) => {
+test("host repair gets the actual failure and a passing rerun closes the task", async (t) => {
   const { dir, put } = fixture(t);
   put("check.cjs", "if (require('./label.cjs') !== 'Refund · #0007') throw new Error('label drift')");
   let calls = 0;
-  const result = runAgent(["match label", "--host", "codex", "--project", dir, "--budget", "2", "--", process.execPath, "check.cjs"],
+  const result = await runAgent(["match label", "--host", "codex", "--project", dir, "--budget", "2", "--", process.execPath, "check.cjs"],
     (_, prompt) => {
       calls++;
       if (calls === 2) assert.match(prompt, /label drift/);
@@ -88,30 +88,30 @@ test("host repair gets the actual failure and a passing rerun closes the task", 
   assert.deepEqual(result.task.checks.map((c) => c.exitCode), [1, 0]);
 });
 
-test("blocked agents leave resumable state and no invented evidence", (t) => {
+test("blocked agents leave resumable state and no invented evidence", async (t) => {
   const { dir } = fixture(t);
   const args = ["--host", "antigravity", "--project", dir, "--", process.execPath, "-v"];
-  assert.throws(() => runAgent(["resolve ambiguity", ...args], () => '{"devloop":"blocked","reason":"Which domain?"}'), /Which domain/);
-  assert.throws(() => runAgent(["--resume", ...args], () => "all done"), /Incomplete host/);
-  assert.throws(() => runAgent(["--resume", ...args], () => '{"devloop":"ready","evidence":["file"]}\nBlocked'), /Incomplete host/);
+  await assert.rejects(() => runAgent(["resolve ambiguity", ...args], () => '{"devloop":"blocked","reason":"Which domain?"}'), /Which domain/);
+  await assert.rejects(() => runAgent(["--resume", ...args], () => "all done"), /Incomplete host/);
+  await assert.rejects(() => runAgent(["--resume", ...args], () => '{"devloop":"ready","evidence":["file"]}\nBlocked'), /Incomplete host/);
   const { task } = executeTask(["status", "--project", dir]);
   assert.equal(task.attempts, 0);
   assert.equal(task.phase, "working");
 });
 
-test("concurrent writers and modified verification scripts cannot complete a run", (t) => {
+test("concurrent writers and modified verification scripts cannot complete a run", async (t) => {
   const { dir, put } = fixture(t);
   put("check.cjs", "process.exit(1)");
   const args = ["--host", "snow", "--project", dir, "--", "node", "check.cjs"];
-  assert.throws(() => runAgent(["make it pass", ...args], () => {
-    assert.throws(() => runAgent(["--resume", ...args], () => assert.fail()), /Another run/);
+  await assert.rejects(() => runAgent(["make it pass", ...args], async () => {
+    await assert.rejects(() => runAgent(["--resume", ...args], () => assert.fail()), /Another run/);
     put("check.cjs", "process.exit(0)");
     return '{"devloop":"ready","evidence":["changed test"]}';
   }), /Check inputs changed/);
   assert.equal(executeTask(["status", "--project", dir]).task.attempts, 0);
 });
 
-test("a bounded continuous run respects queue limits and the next approval", (t) => {
+test("a bounded continuous run respects queue limits and the next approval", async (t) => {
   const { dir } = fixture(t);
   const task = (...args) => executeTask(["--project", dir, ...args]);
   task("start", "first", "--mode", "continuous", "--budget", "1");
@@ -119,7 +119,7 @@ test("a bounded continuous run respects queue limits and the next approval", (t)
   task("add", "third", "--mode", "assisted");
   const run = (limit) => runAgent(["--resume", "--queue", limit, "--host", "codex", "--team", "adaptive", "--model", "fast",
     "--project", dir, "--", "node", "--version"], () => '{"devloop":"ready","evidence":[]}');
-  assert.equal(run("1").task.goal, "second");
-  assert.equal(run("3").task.phase, "awaiting-approval");
+  assert.equal((await run("1")).task.goal, "second");
+  assert.equal((await run("3")).task.phase, "awaiting-approval");
   assert.equal(task("status").task.attempts, 0);
 });

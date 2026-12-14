@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startDashboard } from "../dist/dashboard.js";
+import { openCodeGraph } from "../dist/codegraph.js";
 import { findChrome, launchChrome } from "../scripts/visual/browser.mjs";
 
 async function fixture(t) {
@@ -44,11 +45,11 @@ test("dashboard exposes only selected report fields to same-origin read requests
 });
 
 test("dashboard supports graph navigation, filtering and narrow screens without console errors", { skip: !findChrome() }, async (t) => {
-  const { url, put } = await fixture(t);
-  put("graph", { nodes: ["app.ts", "client.ts", "contract.ts"].map(path => ({path})), edges: [
-    { from: "app.ts", to: "client.ts", kind: "call", line: 12 },
-    { from: "client.ts", to: "contract.ts", kind: "import", line: 1 },
-  ] });
+  const { url, put, root } = await fixture(t);
+  writeFileSync(join(root, "contract.ts"), "export const contractId = 1;\n");
+  writeFileSync(join(root, "client.ts"), 'import { contractId } from "./contract.js";\nexport function callClient() { return contractId; }\n');
+  writeFileSync(join(root, "app.ts"), 'import { callClient } from "./client.js";\nexport function runApp() { return callClient(); }\n');
+  await openCodeGraph(root).sync();
   put("current-task", { current: { goal: "Validate <script>test</script>", attempts: 1, budget: 4, phase: "working" } });
   const browser = await launchChrome();
   t.after(() => browser.close());

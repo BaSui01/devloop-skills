@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "no
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { analyzeProject } from "../scripts/context.mjs";
+import { analyzeProject } from "../dist/context/project-context.js";
 import { health, reviewChanges } from "../dist/health.js";
 
 function fixture(t) {
@@ -14,7 +14,7 @@ function fixture(t) {
   return { dir, put };
 }
 
-test("deep audit reports static leads, keeps normal audit unchanged and records bounded counts", t => {
+test("deep audit reports static leads, keeps normal audit unchanged and records bounded counts", async t => {
   const { dir, put } = fixture(t);
   const code = 'export function BillingPanel() { return <section className="billing">Invoice</section>; }';
   put("invoice.jsx", code);
@@ -26,9 +26,9 @@ test("deep audit reports static leads, keeps normal audit unchanged and records 
   put("service.test.js", "import {identity} from './service.js'; identity(1);");
   analyzeProject(dir);
   const path = join(dir, ".agents/state/health.json");
-  assert.equal(health(dir).findings.length, 0);
+  assert.equal((await health(dir)).findings.length, 0);
   assert.equal(existsSync(path), false);
-  const report = health(dir, {deep:true,record:true});
+  const report = await health(dir, {deep:true,record:true});
   assert.equal(report.ok,true);
   assert.equal(report.stats.testLinked,1);
   const rules = new Set(report.findings.map((f) => f.rule));
@@ -42,13 +42,13 @@ test("deep audit reports static leads, keeps normal audit unchanged and records 
   put(".agents/state/health.json",JSON.stringify(previous));
   put("client.js","fetch('/orders');");
   analyzeProject(dir);
-  const next = health(dir,{deep:true,record:true,strict:true});
+  const next = await health(dir,{deep:true,record:true,strict:true});
   assert.equal(next.ok,false);
   assert.equal(next.trend.samples,100);
   assert.equal(next.trend.delta.warnings,-1);
 });
 
-test("change review filters warnings down to modified paths", t => {
+test("change review filters warnings down to modified paths", async t => {
   const {dir,put} = fixture(t);
   const git = (...args) => {
     const r=spawnSync("git",["-c","user.name=Fixture","-c","user.email=test@example.com",
@@ -62,7 +62,7 @@ test("change review filters warnings down to modified paths", t => {
   git("commit","-qm","initial");
   put("a.js","export const active = 3;");
   analyzeProject(dir);
-  const result = reviewChanges(dir);
+  const result = await reviewChanges(dir);
   assert.deepEqual(result.changed,["a.js"]);
   assert.ok(result.findings.length > 0);
   assert.ok(result.findings.every((f) => f.path === "a.js"));

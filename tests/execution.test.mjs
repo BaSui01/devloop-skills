@@ -22,17 +22,17 @@ function fixture(t) {
 }
 const ready = (text) => JSON.stringify({ devloop: "ready", evidence: [text] });
 
-test("scope and project policy block unauthorized writes before running the gate", (t) => {
+test("scope and project policy block unauthorized writes before running the gate", async (t) => {
   const { root, write, task, run } = fixture(t);
   mkdirSync(join(root, ".agents/rules"), { recursive: true });
   write(".agents/rules/execution-policy.json", '{"protectedFiles":["other.js"]}');
-  assert.throws(() => run(["edit", "--scope", "app.js"], ({ project }) => {
+  await assert.rejects(() => run(["edit", "--scope", "app.js"], ({ project }) => {
     writeFileSync(join(project, "other.js"), "wrong");
     return ready("attempted edit");
   }), /Out-of-scope/);
   assert.equal(task("status").attempts, 0);
   task("cancel", "--reason", "new test");
-  assert.throws(() => run(["edit"], () => {
+  await assert.rejects(() => run(["edit"], () => {
     write("other.js", "wrong again");
     return ready("attempted edit");
   }), /Protected file/);
@@ -67,9 +67,9 @@ test("a real subprocess writes only in the isolated workspace; user changes are 
   assert.equal(read("app.js"), "new");
 });
 
-test("host and manual completion reject placeholder and negative observations", (t) => {
+test("host and manual completion reject placeholder and negative observations", async (t) => {
   const { root, run, task } = fixture(t);
-  assert.throws(() => run(["change label"], () => ready("未验证")), /NOT_VERIFIED/);
+  await assert.rejects(() => run(["change label"], () => ready("未验证")), /NOT_VERIFIED/);
   assert.equal(task("status").acceptance[0].status, "BLOCKED");
   executeTask(["check", "--project", root, "--", "node", "check.cjs"]);
   for (const text of ["未验证", "NOT_VERIFIED", "done", "NOT TESTED", "skipped", "测试失败", "tests failed", "The layout did not pass", "build exited with code 1"]) {
@@ -80,52 +80,52 @@ test("host and manual completion reject placeholder and negative observations", 
   assert.equal(accepted.acceptance[0].gates.length, 1);
 });
 
-test("a finite invocation budget applies before dispatching any additional team members", (t) => {
+test("a finite invocation budget applies before dispatching any additional team members", async (t) => {
   const { run, task } = fixture(t);
   let calls = 0;
   const launch = () => { calls++; return ready("found shared client"); };
-  assert.throws(() => run(["build UI and API", "--team", "auto", "--max-calls", "1"], launch), /Model call budget/);
-  assert.throws(() => run(["--resume"], launch), /Model call budget/);
+  await assert.rejects(() => run(["build UI and API", "--team", "auto", "--max-calls", "1"], launch), /Model call budget/);
+  await assert.rejects(() => run(["--resume"], launch), /Model call budget/);
   assert.equal(calls, 1);
   assert.equal(task("status").usage.calls, 1);
   assert.equal(task("status").usage.estimatedUsd, null);
 });
 
-test("cost and elapsed time are capped even when a host fails before checking", (t) => {
+test("cost and elapsed time are capped even when a host fails before checking", async (t) => {
   const { run, task } = fixture(t);
-  assert.throws(() => run(["search", "--max-cost-usd", "1"], () => assert.fail()), /explicit/);
-  assert.throws(() => run(["search", "--max-cost-usd", "0.3", "--cost-per-call-usd", "0.2"], () => {
+  await assert.rejects(() => run(["search", "--max-cost-usd", "1"], () => assert.fail()), /explicit/);
+  await assert.rejects(() => run(["search", "--max-cost-usd", "0.3", "--cost-per-call-usd", "0.2"], () => {
     throw new Error("host unavailable");
   }), /host unavailable/);
-  assert.throws(() => run(["--resume"], () => assert.fail()), /Estimated cost budget/);
+  await assert.rejects(() => run(["--resume"], () => assert.fail()), /Estimated cost budget/);
   assert.equal(task("status").usage.estimatedUsd, 0.2);
   task("cancel", "--reason", "new test");
   const before = Date.now;
   try {
     const after = before() + 15000;
-    assert.throws(() => run(["another", "--max-seconds", "5"], () => {
+    await assert.rejects(() => run(["another", "--max-seconds", "5"], () => {
       Date.now = () => after;
       return ready("padded order identifier");
     }), /deadline/);
-    assert.throws(() => run(["--resume"], () => assert.fail()), /deadline/);
+    await assert.rejects(() => run(["--resume"], () => assert.fail()), /deadline/);
   } finally { Date.now = before; }
   assert.equal(task("status").attempts, 0);
 });
 
-test("repeated blockers persist across resumptions and stop further calls", (t) => {
+test("repeated blockers persist across resumptions and stop further calls", async (t) => {
   const { run, task } = fixture(t);
   const block = () => '{"devloop":"blocked","reason":"needs approval"}';
-  assert.throws(() => run(["change"], block), /needs approval/);
-  assert.throws(() => run(["--resume"], block), /needs approval/);
-  assert.throws(() => run(["--resume"], () => assert.fail()), /Repeated blocker/);
+  await assert.rejects(() => run(["change"], block), /needs approval/);
+  await assert.rejects(() => run(["--resume"], block), /needs approval/);
+  await assert.rejects(() => run(["--resume"], () => assert.fail()), /Repeated blocker/);
   assert.equal(task("status").usage.calls, 2);
   assert.equal(task("status").attempts, 0);
 });
 
-test("resuming a task and extending checks respects a newly lowered invocation limit", (t) => {
+test("resuming a task and extending checks respects a newly lowered invocation limit", async (t) => {
   const { run, task, write } = fixture(t);
-  assert.throws(()=>run(["change"],()=>{throw new Error("provider unavailable");}), /provider unavailable/);
+  await assert.rejects(()=>run(["change"],()=>{throw new Error("provider unavailable");}), /provider unavailable/);
   write(".agents/rules/execution-policy.json", JSON.stringify({maxCalls:1}));
-  assert.throws(()=>run(["--resume"],()=>assert.fail()), /Model call budget/);
+  await assert.rejects(()=>run(["--resume"],()=>assert.fail()), /Model call budget/);
   assert.equal(task("extend","--budget","2").usage.maxCalls,1);
 });

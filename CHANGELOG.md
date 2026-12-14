@@ -4,6 +4,14 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+### Changed
+
+- `modern-web-guidance` is now a verbatim copy of [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/583b65a74d801452949eee62242c1e432b804b1e/skills/modern-web-guidance) (Apache-2.0): the upstream `SKILL.md` with its `npx modern-web-guidance` search/retrieve workflow and all 215 guides. `upstream-skills.json` pins the commit and a content digest; `npm run skills:upstream -- check|sync` verifies or refreshes it, and self-evolution never rewrites vendored skills.
+
+### Added
+
+- [SKILL_SOURCES.md](SKILL_SOURCES.md) records the origin of every skill and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) the redistributed material. `npm run validate` fails when a skill has no recorded source or a vendored skill drifts from upstream.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

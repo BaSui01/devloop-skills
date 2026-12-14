@@ -48,22 +48,22 @@ test("learning quarantines corrections, deduplicates repeated failures and keeps
   assert.equal(recall(dir, "cached API").length, 1);
 });
 
-test("ranking includes JS call sites and retained references with a bounded payload", t => {
+test("ranking includes JS call sites and retained references with a bounded payload", async t => {
   const { dir, put } = fixture(t);
   put("src/orders.js", "export function submitRefund() { /* internal-marker-private */ }");
   put("src/pages/View.jsx", "import {submitRefund} from '../orders.js'; export const View = () => <Button onClick={submitRefund} />;");
   put("src/orders.test.js", "import {submitRefund} from './orders.js'; submitRefund();");
   put("unrelated/submitRefund.ts", "export function submitRefund() {}");
-  const data = buildContext(dir, "submitRefund", { maxTokens:1000, scope:["src"] });
+  const data = await buildContext(dir, "submitRefund", { maxTokens:1000, scope:["src"] });
   assert.ok(data.files.some((item) => item.path === "src/orders.js"));
   assert.deepEqual(data.peers, ["src/pages/View.jsx"]);
   assert.deepEqual(data.tests, ["src/orders.test.js"]);
   assert.ok(data.estimatedTokens <= 1000 && data.estimatedTokens >= Buffer.byteLength(JSON.stringify(data)));
   assert.doesNotMatch(JSON.stringify(data), /unrelated|internal-marker-private/);
-  assert.throws(() => buildContext(dir, "refund", { scope:["../"] }));
+  await assert.rejects(() => buildContext(dir, "refund", { scope:["../"] }));
 });
 
-test("contracts connect Go, Python, JS routes to typed clients, and report unmatched methods", t => {
+test("contracts connect Go, Python, JS routes to typed clients, and report unmatched methods", async t => {
   const { dir, put } = fixture(t);
   put("routes.go", 'package service\nfunc accept() {r.POST("/api/books/:id", handleBook)}');
   put("server.py", 'app.router.add_get("/api/tags/{id}", get_tags)\n');
@@ -78,7 +78,7 @@ test("contracts connect Go, Python, JS routes to typed clients, and report unmat
   assert.ok(c.links.some((e) => e.path === "/api/books/{}" && e.clients.length && e.routes.length));
   assert.ok(c.gaps.some((e) => e.method === "DELETE" && e.missing.includes("server")));
   assert.doesNotMatch(JSON.stringify(c), /token=private/);
-  const [tags] = trace(dir, "GET /api/tags/:id").matches;
+  const [tags] = (await trace(dir, "GET /api/tags/:id")).matches;
   assert.equal(tags.clients[0].file, "browser.ts");
   assert.equal(tags.routes[0].handler, "get_tags");
 });

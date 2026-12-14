@@ -45,17 +45,17 @@ test("scan evidence is distinct from explicit policy and ambiguous policies fail
   assert.throws(() => businessGraph(root), /ambiguous/);
 });
 
-test("debt ranks forbidden dependencies and tracks resolved findings against deep samples", t => {
+test("debt ranks forbidden dependencies and tracks resolved findings against deep samples", async t => {
   const root = fixture(t);
   writeFileSync(join(root, "db.ts"), "export const db = 1;");
   writeFileSync(join(root, "ui.ts"), 'import { db } from "./db"; console.log(db);');
   saveData(root, ".agents/rules/audit.json", { forbiddenImports: [{ from: "ui.ts", to: "db.ts" }] });
-  const first = debt(root, { record: true });
+  const first = await debt(root, { record: true });
   assert.equal(first.priority[0].path, "ui.ts");
   assert.equal(first.priority[0].changes, null);
   assert.equal(first.delta, null);
   writeFileSync(join(root, "ui.ts"), "export const ui = 2;");
-  const next = debt(root);
+  const next = await debt(root);
   assert.equal(next.delta["module-boundary"], -1);
   assert.equal(next.history.length, 1);
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { analyzeProject, inspectContext } from "../scripts/context.mjs";
+import { analyzeProject, inspectContext } from "../dist/context/project-context.js";
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "devloop-context-"));

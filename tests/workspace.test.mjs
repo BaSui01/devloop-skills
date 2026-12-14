@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { refreshWorkspace } from "../scripts/watch.mjs";
+import { refreshWorkspace } from "../dist/sync/workspace-refresh.js";
 import { runMemory, recall } from "../scripts/memory.mjs";
 import { audit } from "../scripts/audit.mjs";
 import { executeTask } from "../scripts/tasks.mjs";
@@ -17,7 +17,7 @@ function fixture(t) {
   return { root, write };
 }
 
-test("watch identifies staged and deleted dependency consumers, even after refresh", (t) => {
+test("watch identifies staged and deleted dependency consumers, even after refresh", async (t) => {
   const { root, write } = fixture(t);
   const git = (...args) => {
     const result = spawnSync("git", ["-c", "user.name=Fixture", "-c", "user.email=test@example.com",
@@ -29,17 +29,17 @@ test("watch identifies staged and deleted dependency consumers, even after refre
   write("app.js", "import { id } from './api.js'; console.log(id);");
   git("add", "api.js", "app.js");
   git("commit", "-qm", "baseline");
-  refreshWorkspace(root);
-  assert.equal(refreshWorkspace(root).update, false);
+  await refreshWorkspace(root);
+  assert.equal((await refreshWorkspace(root)).update, false);
   write("api.js", "export const id = 2;");
   git("add", "api.js");
-  const change = refreshWorkspace(root);
+  const change = await refreshWorkspace(root);
   assert.deepEqual(change.impacted, ["app.js"]);
   assert.deepEqual(change.staged, ["api.js"]);
   git("commit", "-qm", "new id");
-  assert.equal(refreshWorkspace(root).headChanged, true);
+  assert.equal((await refreshWorkspace(root)).headChanged, true);
   rmSync(join(root, "api.js"));
-  assert.deepEqual(refreshWorkspace(root).impacted, ["app.js"]);
+  assert.deepEqual((await refreshWorkspace(root)).impacted, ["app.js"]);
 });
 
 test("memory searches approved project notes, marks drift and preserves superseded records", (t) => {
@@ -58,27 +58,27 @@ test("memory searches approved project notes, marks drift and preserves supersed
   assert.throws(() => runMemory(["add", "invalid", "--project", root, "--source", "../outside"]));
 });
 
-test("audit uses actual dependency boundaries, formatter rules and theme policy", (t) => {
+test("audit uses actual dependency boundaries, formatter rules and theme policy", async (t) => {
   const { root, write } = fixture(t);
   mkdirSync(join(root, "ui"));
   write("store.js", "export const id = 1;");
   write("ui/app.js", "import { id } from '../store.js';\nfunction log() {\n  console.log(id);\n}");
   write("ui/app.css", ".label { color: #123456; }");
-  refreshWorkspace(root);
+  await refreshWorkspace(root);
   write(".agents/rules/audit.json", JSON.stringify({ forbiddenImports: [{ from: "ui", to: "store.js" }], tokenOnly: ["ui"], indent: "tabs" }));
-  const result = audit(root);
+  const result = await audit(root);
   assert.deepEqual(new Set(result.findings.map((item) => item.rule)), new Set(["module-boundary", "indent", "design-token"]));
   assert.equal(result.ok, false);
   write("ui/app.js", "export const id = 3;");
   write("ui/app.css", ".label { color: var(--ink); }");
-  refreshWorkspace(root);
-  assert.ok(audit(root).ok);
+  await refreshWorkspace(root);
+  assert.ok((await audit(root)).ok);
 });
 
-test("team hands off evidence across hosts and only finishes after independent checks", (t) => {
+test("team hands off evidence across hosts and only finishes after independent checks", async (t) => {
   const { root, write } = fixture(t);
   const calls = [];
-  const result = runAgent(["implement a full-stack UI and API", "--team", "auto", "--assign", "reviewer=snow", "--project", root, "--host", "codex", "--", "node", "-v"], (member, prompt) => {
+  const result = await runAgent(["implement a full-stack UI and API", "--team", "auto", "--assign", "reviewer=snow", "--project", root, "--host", "codex", "--", "node", "-v"], (member, prompt) => {
     if (calls.length) assert.ok(prompt.includes("observed " + calls.at(-1)));
     calls.push(member.role);
     if (member.role === "reviewer") assert.equal(member.host, "snow");
@@ -90,9 +90,9 @@ test("team hands off evidence across hosts and only finishes after independent c
   assert.equal(JSON.parse(readFileSync(join(root, ".agents/state/team.json"))).session.length, 7);
 });
 
-test("a read-only agent touching source blocks the task before implementation", (t) => {
+test("a read-only agent touching source blocks the task before implementation", async (t) => {
   const { root, write } = fixture(t);
-  assert.throws(() => runAgent(["implement search", "--project", root, "--host", "codex", "--team", "auto", "--", "node", "-v"], () => {
+  await assert.rejects(() => runAgent(["implement search", "--project", root, "--host", "codex", "--team", "auto", "--", "node", "-v"], () => {
     write("edited.ts", "wrong");
     return '{"devloop":"ready","evidence":["edited"]}';
   }), /read-only/);
