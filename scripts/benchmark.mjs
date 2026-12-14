@@ -142,8 +142,11 @@ const source = readFileSync("src/refunds.mjs", "utf8");
     for (const command of [["init", "-q"], ["add", "."], ["commit", "-qm", "Benchmark baseline"]]) {
       const result = spawnSync("git", ["-c", "user.name=DevLoop", "-c", "user.email=benchmark@example.invalid",
         "-c", "core.hooksPath=.git/no-hooks", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...command],
-        { cwd: project, env, timeout: 10000 });
-      check(result.status === 0, "Could not establish isolated Git baseline");
+        { cwd: project, env, encoding: "utf8", timeout: 60000, windowsHide: true });
+      check(
+        result.status === 0,
+        `Could not establish isolated Git baseline (${command[0]}: ${result.error?.message || result.stderr?.trim() || "exit " + result.status})`,
+      );
     }
     dispatch(project, ["refresh"]);
   }
@@ -157,7 +160,7 @@ const source = readFileSync("src/refunds.mjs", "utf8");
   const status = task("status").task;
   check(status?.phase === "completed" && status.checks.length, "Missing verified task");
   check(inspectContext(project).ok, "Project knowledge is stale");
-  const result = spawnSync(process.execPath, ["check.mjs"], { cwd: project, timeout: 10000, killSignal: "SIGKILL" });
+  const result = spawnSync(process.execPath, ["check.mjs"], { cwd: project, timeout: 30000, killSignal: "SIGKILL", windowsHide: true });
   check(result.status === 0, "Independent validation failed");
   return { observation: spec.expectation, attempts: status.attempts };
 }
