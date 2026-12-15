@@ -1,6 +1,6 @@
 ---
 name: skill-evolution
-description: Use when improving an existing skill after misrouting, missing guidance, excessive context or regressions. Compare the maintained revision with a focused candidate and verify installed resources.
+description: Use when improving an existing skill after misrouting, missing guidance, excessive context or regressions. Compare the maintained revision with a focused candidate and verify installed resources. Not for installing external skills; use skill-install.
 ---
 
 # Skill Evolution

@@ -1,6 +1,6 @@
 ---
 name: evaluation-engineering
-description: Use to design benchmarks, grade agent outputs or compare model and skill revisions. Distinguish deterministic fixture checks, skill selection and live task outcomes.
+description: Use to design benchmarks, grade agent outputs or compare model and skill revisions. Distinguish deterministic fixture checks, skill selection and live task outcomes. Not for feature test suites; use testing-engineering.
 ---
 
 # Evaluation Engineering

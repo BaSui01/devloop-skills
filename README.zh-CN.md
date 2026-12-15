@@ -6,7 +6,7 @@
 
 [![validate](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/BaSui01/devloop-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38bdf8.svg)](LICENSE)
-![Skills](https://img.shields.io/badge/skills-38-8b5cf6.svg)
+![Skills](https://img.shields.io/badge/skills-41-8b5cf6.svg)
 ![Platform](https://img.shields.io/badge/platform-Snow%20CLI%20%7C%20Snow%20App%20%7C%20Antigravity%20%7C%20Codex-0ea5e9.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)
 
@@ -168,6 +168,9 @@ DevLoop v1.0.0 基于权威 SQLite (`devloop.sqlite`)、独立权限引擎 (`Pol
 | [`subagent-orchestration`](skills/subagent-orchestration/SKILL.md) | 多模块并行调研、无冲突分批实现或独立代码审查 | 唯一文件负责人、自包含任务简报与证据门禁验收（适配四端原生子代理） |
 | [`nodejs-typescript-engineering`](skills/nodejs-typescript-engineering/SKILL.md) | Node.js 与 TypeScript ESM、SQLite、子进程与 Zod 工程 | 显式 `.js` 导入、SQLite 原子事务、跨平台安全子进程与静态探针检查 |
 | [`git-pr-delivery`](skills/git-pr-delivery/SKILL.md) | 分支规范、提交审查、冲突处理、PR 就绪与 CI 失败排查 | 范围洁净的 diff、冲突/密钥探针检查、最后修改后全量门禁复验 |
+| [`python-engineering`](skills/python-engineering/SKILL.md) | Python 服务、FastAPI、异步 I/O、Pydantic 与 pytest 工程 | 显式环境解析、非阻塞异步、安全子进程与静态探针校验 |
+| [`ci-cd-containers`](skills/ci-cd-containers/SKILL.md) | Dockerfile、Compose 与 GitHub Actions 流水线加固 | 固定镜像多阶段非 root 构建、最小权限工作流与流水线探针 |
+| [`mcp-agent-engineering`](skills/mcp-agent-engineering/SKILL.md) | MCP 工具服务端、Hook 合约与渐进式 `SKILL.md` 设计 | 严格输入校验、读写隔离、幂等键设计与上下文预算探针 |
 
 ## 安装
 

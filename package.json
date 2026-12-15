@@ -1,6 +1,6 @@
 {
   "name": "devloop-skills",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Autonomous Recursive Self-Evolution framework for Codex, Antigravity, Snow CLI and Snow App with SQLite persistence, continuous learning, multi-generation meta-evolution and independent recovery.",
   "type": "module",
   "bin": {

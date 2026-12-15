@@ -1,0 +1,7 @@
+interface:
+  display_name: "MCP & Agent Engineering"
+  short_description: "Design safe MCP tool schemas, hooks, and progressive-disclosure skills"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#8B5CF6"
+  default_prompt: "Use $mcp-agent-engineering to build or review MCP servers, agent hooks, and skills."

@@ -1,6 +1,6 @@
 ---
 name: performance-engineering
-description: Use for a measured slowdown, load-test design or a comparison of performance-sensitive changes. Isolate the limiting resource and verify user-visible improvement.
+description: Use for a measured slowdown, load-test design or a comparison of performance-sensitive changes. Isolate the limiting resource and verify user-visible improvement. Not for SQL-only plan tuning; use database-engineering.
 ---
 
 # Performance Engineering

@@ -1,6 +1,6 @@
 ---
 name: continuous-learning
-description: Use to extract a reusable lesson from verified task history, repeated corrections or recoveries. Keep project observations scoped and distinguish candidates from approved guidance.
+description: Use to extract a reusable lesson from verified task history, repeated corrections or recoveries. Keep project observations scoped and distinguish candidates from approved guidance. Do not use to rewrite skills directly; use skill-evolution.
 ---
 
 # Continuous Learning

@@ -1,6 +1,6 @@
 ---
 name: requirement-tracing
-description: Use when several acceptance criteria need implementation and verification evidence, or when auditing a completion claim. Preserve explicit exclusions and distinguish blocked from failed checks.
+description: Use when several acceptance criteria need implementation and verification evidence, or when auditing a completion claim. Preserve explicit exclusions and distinguish blocked from failed checks. Not for defining initial feature scope; use product-understanding.
 ---
 
 # Requirement Tracing

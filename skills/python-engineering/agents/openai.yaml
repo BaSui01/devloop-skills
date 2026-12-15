@@ -1,0 +1,7 @@
+interface:
+  display_name: "Python Engineering"
+  short_description: "Build safe FastAPI, async, Pydantic, and pytest Python modules"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#3776AB"
+  default_prompt: "Use $python-engineering to implement, review, or test Python services and scripts."

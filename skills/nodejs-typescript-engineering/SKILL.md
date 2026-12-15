@@ -27,4 +27,4 @@ Keep ESM module boundaries explicit, validate untrusted inputs with Zod at the e
 - Run [the Node/TS static probe](scripts/probe-ts-node.mjs) on changed directories to catch empty `catch {}` blocks, shell interpolation in `execSync`/`exec`, and `.ts` ESM import specifiers.
 - Read [runtime patterns and counterexamples](references/runtime-and-patterns.md) for concrete Buggy vs Fixed examples of SQLite transactions, child processes, and Zod boundary parsing.
 
-Verify TypeScript compilation (`tsc --noEmit` / `npm run build`) and targeted `node --test` suites via `testing-engineering` before completion. When failures occur, isolate with `diagnosing-bugs`, keep wire formats compatible via `api-contract-engineering`, and prepare clean commits with `git-pr-delivery`.
+Verify TypeScript compilation (`tsc --noEmit` / `npm run build`) and targeted `node --test` suites via `testing-engineering` before completion. When failures occur, isolate with `diagnosing-bugs`, keep wire formats compatible via `api-contract-engineering`, design MCP tool servers via `mcp-agent-engineering`, and prepare clean commits with `git-pr-delivery`.

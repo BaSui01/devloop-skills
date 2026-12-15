@@ -1,0 +1,7 @@
+interface:
+  display_name: "CI/CD & Containers"
+  short_description: "Harden Dockerfiles, GitHub Actions workflows, and CI build pipelines"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#2496ED"
+  default_prompt: "Use $ci-cd-containers to author or harden Dockerfiles and CI workflows."

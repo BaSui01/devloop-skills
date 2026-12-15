@@ -32,6 +32,7 @@ Written for DevLoop by BaSui01 under the repository's [MIT license](LICENSE). Th
 | [`backend-engineering`](skills/backend-engineering/SKILL.md) | [ECC Go patterns](https://github.com/affaan-m/ecc/blob/main/skills/golang-patterns/SKILL.md), [ECC Spring Boot patterns](https://github.com/affaan-m/ecc/blob/main/skills/springboot-patterns/SKILL.md), [Spring transaction annotations](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) |
 | [`browser-devtools-debugging`](skills/browser-devtools-debugging/SKILL.md) | [Chrome DevTools MCP skill](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/skills/chrome-devtools/SKILL.md) |
 | [`business-understanding`](skills/business-understanding/SKILL.md) | [Domain-Driven Design](https://skills.sh/wondelai/skills/domain-driven-design) |
+| [`ci-cd-containers`](skills/ci-cd-containers/SKILL.md) | Original DevLoop container hardening and least-privilege CI workflow practices |
 | [`code-review`](skills/code-review/SKILL.md) | [Addy Osmani — Code Review and Quality](https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md) |
 | [`context-management`](skills/context-management/SKILL.md) | [Addy Osmani — Context Engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/context-engineering/SKILL.md) |
 | [`continuous-learning`](skills/continuous-learning/SKILL.md) | [ECC Continuous Learning v2](https://github.com/affaan-m/ecc/blob/main/skills/continuous-learning-v2/SKILL.md) |
@@ -44,6 +45,7 @@ Written for DevLoop by BaSui01 under the repository's [MIT license](LICENSE). Th
 | [`git-pr-delivery`](skills/git-pr-delivery/SKILL.md) | Original DevLoop delivery hygiene & CI recovery workflow |
 | [`grilling`](skills/grilling/SKILL.md) | [Matt Pocock — Grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) |
 | [`handoff`](skills/handoff/SKILL.md) | [Matt Pocock — Handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) |
+| [`mcp-agent-engineering`](skills/mcp-agent-engineering/SKILL.md) | Original DevLoop MCP tool schema, hook, and [Agent Skills specification](https://agentskills.io/specification) practices |
 | [`nodejs-typescript-engineering`](skills/nodejs-typescript-engineering/SKILL.md) | Original DevLoop Node.js/TypeScript ESM, SQLite, and subprocess patterns |
 | [`observability`](skills/observability/SKILL.md) | [Addy Osmani — Observability and Instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md) |
 | [`performance-engineering`](skills/performance-engineering/SKILL.md) | [Addy Osmani — Performance Optimization](https://github.com/addyosmani/agent-skills/blob/main/skills/performance-optimization/SKILL.md) |
@@ -51,6 +53,7 @@ Written for DevLoop by BaSui01 under the repository's [MIT license](LICENSE). Th
 | [`product-understanding`](skills/product-understanding/SKILL.md) | [Addy Osmani — Spec-Driven Development](https://github.com/addyosmani/agent-skills/blob/main/skills/spec-driven-development/SKILL.md) |
 | [`project-conventions`](skills/project-conventions/SKILL.md) | [ECC Coding Standards](https://github.com/affaan-m/ecc/blob/main/skills/coding-standards/SKILL.md) |
 | [`project-understanding`](skills/project-understanding/SKILL.md) | [ECC Codebase Onboarding](https://github.com/affaan-m/ecc/blob/main/skills/codebase-onboarding/SKILL.md) |
+| [`python-engineering`](skills/python-engineering/SKILL.md) | Original DevLoop Python async, Pydantic boundary, and pytest isolation workflow |
 | [`react-typescript-engineering`](skills/react-typescript-engineering/SKILL.md) | [Vercel React Best Practices](https://skills.sh/vercel-labs/agent-skills/vercel-react-best-practices), [Vercel Composition Patterns](https://skills.sh/vercel-labs/agent-skills/vercel-composition-patterns) |
 | [`refactoring`](skills/refactoring/SKILL.md) | [Martin Fowler — Branch by Abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html) |
 | [`release-engineering`](skills/release-engineering/SKILL.md) | [Baoyu Release Skills](https://skills.sh/jimliu/baoyu-skills/release-skills) |

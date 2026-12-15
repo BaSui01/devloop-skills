@@ -226,7 +226,7 @@ export function listWorkspaceFilesWithStats(root: string): WorkspaceFileStat[] {
     try {
       const st = statSync(join(root, relPath));
       if (!st.isFile()) continue;
-      out.push({ path: relPath, size: st.size, modifiedAt: Math.floor(st.mtimeMs) });
+      out.push({ path: relPath, size: st.size, modifiedAt: st.mtimeMs });
     } catch (err) {
       if (err instanceof Error && "code" in err && (err as NodeJS.ErrnoException).code === "ENOENT") {
         continue;
@@ -270,23 +270,25 @@ function readSourceBounded(filePath: string, buffer: Buffer): { hash: string; te
  */
 export function scan(
   root: string,
-  previous: { files?: Record<string, Partial<ScannedFileEntry>> } | null,
+  previous: { files?: Record<string, Partial<ScannedFileEntry>>; verifyContent?: boolean } | null,
   extract: (filePath: string, text: string, truncated: boolean) => FileFacts,
 ): ScanSnapshot {
   const files: Record<string, ScannedFileEntry> = Object.create(null);
   const buffer = Buffer.allocUnsafe(64 * 1024);
   const paths = listWorkspaceFiles(root);
   const hashEntries: Array<[string, string]> = [];
+  const verifyContent = Boolean(previous?.verifyContent);
 
   for (const relPath of paths) {
     const absPath = join(root, relPath);
     const st = statSync(absPath);
     const size = st.size;
-    const modifiedAt = Math.floor(st.mtimeMs);
+    const modifiedAt = st.mtimeMs;
     const old = previous?.files?.[relPath];
 
-    // Stage 1: stat fast-path — zero file read when size & mtime match
+    // Stage 1: stat fast-path — zero file read when size & mtime match (unless content verification is requested)
     if (
+      !verifyContent &&
       old &&
       typeof old.hash === "string" &&
       old.facts &&

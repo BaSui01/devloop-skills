@@ -26,6 +26,7 @@ Inspect the owning workspace, React version, renderer, route loader, typed clien
 
 - For a request change, force a slow first response and a fast second one. Check loading, rejected and empty paths as well as success. Preserve unsaved edits on recoverable errors.
 - For performance, compare equivalent builds, payloads, first useful render and interaction cost. A smaller initial bundle can still make the first edit slower.
+- Run [the React static probe](scripts/probe-react.mjs) on changed UI directories to flag unsanitized `dangerouslySetInnerHTML`, suppressed `exhaustive-deps`, array index keys, and explicit `any` casts.
 - Run the owning package's type check, affected tests, production build and locale check where configured. Include workspace consumers of changed exports. Identify what ran and any unverified browser or server path.
 
 Route web platform APIs to `modern-web-guidance` and rendered UI checks to `ui-verification` / `browser-devtools-debugging`.

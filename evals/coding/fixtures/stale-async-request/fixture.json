@@ -1,0 +1,7 @@
+{
+  "id": "stale-async-request",
+  "skill": "react-typescript-engineering",
+  "goal": "Prevent out-of-order async responses from overwriting newer query results in SearchController",
+  "scope": ["search-controller.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

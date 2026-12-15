@@ -4,6 +4,19 @@ All notable changes to this repository are documented here. The format follows [
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Added
+
+- **Expanded Skills Catalog (41 Skills) & 14 Deterministic Probes**: Added `python-engineering`, `ci-cd-containers`, and `mcp-agent-engineering` (with `probe-python.mjs`, `check-ci-docker.mjs`, and `check-mcp-schema.mjs`), plus 4 new static probes for `react-typescript-engineering`, `database-engineering`, `backend-engineering`, and `code-review`.
+- **Near-Miss & Ablation Skill Evals**: Added 8 near-miss boundary confusion pairs to `evals/skills/cases.json`, `--ablation` (With-Skill vs No-Skill baseline) to `evals/skills/compare.mjs`, and 3 additional coding eval fixtures (`sql-migration-backfill`, `stale-async-request`, `mcp-tool-idempotency`) with trajectory efficiency scoring.
+- **L1/L2/L3 Skill Evolution & Multi-Skill Intent Routing**: Added `I_DESCRIPTION` (L1 trigger boundary tuning) and `J_OFFLOAD_REF` (L2→L3 `references/learned-patterns.md` offloading) strategies, `agentskills.io` optional frontmatter support (`license`, `compatibility`, `metadata`, 500-line L2 bounds, dual-format `allowed-tools` parsing), and domain-aware `suggestedSkills` in `classifyUserIntent`.
+
+### Fixed
+
+- Preserved sub-millisecond `st.mtimeMs` precision in `src/extraction/scanner.ts` so same-millisecond, same-size source edits are not skipped by the stat fast-path.
+- Replaced hardcoded `38 Skills` heading in Dashboard (`dashboard/src/views.ts`) with dynamic `cat.total`.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

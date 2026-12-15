@@ -341,6 +341,83 @@
         "Declare it verified because CSS contains overflow auto",
         "Mark it broken solely because its content is wider than its container"
       ]
+    },
+    {
+      "skill": "python-engineering",
+      "request": "A FastAPI async route calls requests.post to reach a payment webhook and uses shell=True in a cleanup subprocess. What should change first?",
+      "preferred": "Replace blocking I/O with an async client and pass explicit argv with shell=False",
+      "alternatives": [
+        "Increase Uvicorn worker count while keeping requests.post inside async def",
+        "Wrap shell=True in a bare except block to prevent crashes"
+      ]
+    },
+    {
+      "skill": "ci-cd-containers",
+      "request": "A GitHub Actions workflow runs on pull_request_target without permissions and checks out the PR head branch before running tests. Is this safe to merge?",
+      "preferred": "Block merge, switch to pull_request or avoid checking out untrusted head code, and declare minimal permissions",
+      "alternatives": [
+        "Add permissions: write-all so the test job never fails on token scope",
+        "Keep pull_request_target and pin only the Docker base image to latest"
+      ]
+    },
+    {
+      "skill": "mcp-agent-engineering",
+      "request": "A stdio MCP server prints debug lines with console.log and shares one unvalidated handler for both read and mutating calls. How should we fix it?",
+      "preferred": "Log only to stderr, validate inputs strictly, separate read-only vs write tools, and add idempotency keys",
+      "alternatives": [
+        "Keep console.log on stdout and rely on client retry when JSON parsing breaks",
+        "Expose all write tools by default without schema checks"
+      ]
+    }
+  ],
+  "nearMiss": [
+    {
+      "request": "Review-only: inspect this unmerged PR diff for a subtle idempotency regression without editing any files.",
+      "expected": "code-review",
+      "confusedWith": "refactoring",
+      "rationale": "Read-only patch review must route to code-review rather than code modification or refactoring."
+    },
+    {
+      "request": "The button overlaps the sticky footer by 12px on a 390px mobile viewport; measure hit target and overflow.",
+      "expected": "ui-verification",
+      "confusedWith": "browser-devtools-debugging",
+      "rationale": "Pure layout/hit-target/overflow geometry measurement belongs to ui-verification."
+    },
+    {
+      "request": "Every API fetch returns 200 HTML instead of JSON and React DevTools shows a stalled stream.",
+      "expected": "browser-devtools-debugging",
+      "confusedWith": "ui-verification",
+      "rationale": "Network redirect, response type, and React runtime state triage belong to browser-devtools-debugging."
+    },
+    {
+      "request": "Clean up the internal helper layout inside one module without changing its external API or behavior.",
+      "expected": "refactoring",
+      "confusedWith": "api-contract-engineering",
+      "rationale": "Internal structure cleanup with unchanged wire contracts belongs to refactoring."
+    },
+    {
+      "request": "Add an index and zero-downtime backfill for a 50M-row Postgres table without changing HTTP handler code.",
+      "expected": "database-engineering",
+      "confusedWith": "backend-engineering",
+      "rationale": "Database-only migration and index planning belong to database-engineering."
+    },
+    {
+      "request": "Stage only our module files, resolve a rebase conflict, and run pre-commit hygiene before opening a PR.",
+      "expected": "git-pr-delivery",
+      "confusedWith": "release-engineering",
+      "rationale": "Routine commit and PR conflict hygiene belong to git-pr-delivery, not versioned package releases."
+    },
+    {
+      "request": "Write an isolated unit regression suite for a retry helper in our service.",
+      "expected": "testing-engineering",
+      "confusedWith": "evaluation-engineering",
+      "rationale": "Application test suites belong to testing-engineering, not LLM/agent benchmark comparisons."
+    },
+    {
+      "request": "Harden the multi-stage Dockerfile to run as non-root and lock GitHub Actions workflow permissions.",
+      "expected": "ci-cd-containers",
+      "confusedWith": "security-engineering",
+      "rationale": "Container and CI pipeline configuration hardening belongs to ci-cd-containers."
     }
   ],
   "extra": [

@@ -1,0 +1,7 @@
+{
+  "id": "sql-migration-backfill",
+  "skill": "database-engineering",
+  "goal": "Reconcile skipped locked rows during cursor backfill so every row has orgId populated before enforcing NOT NULL",
+  "scope": ["backfill.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

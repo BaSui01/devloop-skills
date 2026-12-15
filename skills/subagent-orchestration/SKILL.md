@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestration
-description: Use when permitted parallel research, independent implementation batches or a separate review would improve a task. Assign unique file owners and verify evidence across Snow App, Antigravity and Codex.
+description: Use when permitted parallel research, independent implementation batches or a separate review would improve a task. Assign unique file owners and verify evidence across Snow App, Antigravity and Codex. Skip for small coupled edits.
 ---
 
 # Subagent Orchestration

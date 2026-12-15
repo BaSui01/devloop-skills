@@ -63,6 +63,9 @@ for (const id of skillIds) {
     "description",
     "enable",
     "allowed-tools",
+    "license",
+    "compatibility",
+    "metadata",
   ]);
   const keys = frontmatter
     .split("\n")
@@ -79,14 +82,22 @@ for (const id of skillIds) {
     ?.trim()
     .replace(/^["']|["']$/g, "");
   const { raw: descriptionRaw, value: description } = readField(frontmatter, "description");
+  const { value: compatibility } = readField(frontmatter, "compatibility");
   const enable = /^enable:\s*(.*)$/m.exec(frontmatter)?.[1]?.trim() ?? "";
 
   if (enable && !/^(true|false)$/i.test(enable)) {
     errors.push(`${id}: enable must be true or false`);
   }
+  if (compatibility && compatibility.length > 500) {
+    errors.push(`${id}: compatibility exceeds 500 characters`);
+  }
   // Upstream skills keep their published YAML block descriptions verbatim.
   if (!upstream.has(id) && (descriptionRaw.startsWith("|") || descriptionRaw.startsWith(">"))) {
     errors.push(`${id}: description must be a single line`);
+  }
+  const body = text.slice(end + 4);
+  if (!upstream.has(id) && body.split("\n").length > 500) {
+    errors.push(`${id}: SKILL.md body exceeds 500 lines (move details to references/)`);
   }
 
   if (name !== id) {

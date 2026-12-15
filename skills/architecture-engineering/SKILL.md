@@ -1,6 +1,6 @@
 ---
 name: architecture-engineering
-description: Use when choosing a module boundary, reversing dependencies or planning a cross-module migration. Produce an ownership decision, transition path and verification strategy.
+description: Use when choosing a module boundary, reversing dependencies or planning a cross-module migration. Produce an ownership decision, transition path and verification strategy. Not for local code cleanup; use refactoring.
 ---
 
 # Architecture Engineering

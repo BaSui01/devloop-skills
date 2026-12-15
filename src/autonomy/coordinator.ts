@@ -164,7 +164,7 @@ export class AutonomyCoordinator {
         if (!existsSync(skillFile)) continue;
 
         const candidates = this.skillEvo.generateCandidates(storage, skillId, {
-          strategies: ["A_MINIMAL", "C_CONDENSE", "D_ADD_CONSTRAINT", "E_REMOVE_BAD", "H_GENERATED"],
+          strategies: ["A_MINIMAL", "C_CONDENSE", "D_ADD_CONSTRAINT", "E_REMOVE_BAD", "I_DESCRIPTION", "J_OFFLOAD_REF", "H_GENERATED"],
           customSynthFn: (before) => synthesizeEvidenceBasedCandidate(storage, skillId, before),
         });
         skillCandidatesGenerated += candidates.length;
@@ -205,6 +205,7 @@ export class AutonomyCoordinator {
                   relativePath: `skills/${skillId}/SKILL.md`,
                   content: bestCandidate.spec.afterContent,
                 },
+                ...(bestCandidate.spec.auxiliaryFiles ?? []),
               ],
             });
             if (promo.promoted) {

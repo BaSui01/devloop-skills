@@ -1,6 +1,6 @@
 ---
 name: observability
-description: Use to instrument a service, verify telemetry or trace operational symptoms across services, queues and retries. Select signals that distinguish failure modes.
+description: Use to instrument a service, verify telemetry or trace operational symptoms across services, queues and retries. Select signals that distinguish failure modes. Not for local bug reproduction; use diagnosing-bugs.
 ---
 
 # Observability

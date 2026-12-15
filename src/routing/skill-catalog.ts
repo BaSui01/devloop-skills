@@ -17,6 +17,9 @@ export const SKILL_TIERS: Record<string, SkillCatalogEntry> = {
 
   // Stack-specific skills (activated when repository stack matches or explicitly requested)
   "nodejs-typescript-engineering": { tier: "stack", stacks: ["TypeScript", "Node", "JavaScript", "MCP", "Zod"] },
+  "python-engineering": { tier: "stack", stacks: ["Python", "FastAPI", "Django", "Pytest"] },
+  "ci-cd-containers": { tier: "stack", stacks: ["Docker", "Kubernetes", "GitHub Actions", "CI"] },
+  "mcp-agent-engineering": { tier: "stack", stacks: ["MCP", "TypeScript", "Python", "Agent"] },
   "backend-engineering": { tier: "stack", stacks: ["Go", "Java", "Spring", "Spring Boot"] },
   "react-typescript-engineering": { tier: "stack", stacks: ["React", "Next", "TypeScript", "JSX", "TSX"] },
   "modern-web-guidance": { tier: "stack", stacks: ["React", "Vue", "HTML", "CSS", "Web", "Frontend"] },

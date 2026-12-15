@@ -1,6 +1,6 @@
 ---
 name: security-engineering
-description: Use to design or review authorization, tenant isolation and sensitive data handling. Verify the intended policy with isolated synthetic fixtures and document gaps.
+description: Use to design or review authorization, tenant isolation and sensitive data handling. Verify the intended policy with isolated synthetic fixtures and document gaps. Not for general patch review; use code-review.
 ---
 
 # Security Engineering

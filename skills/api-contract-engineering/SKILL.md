@@ -1,6 +1,6 @@
 ---
 name: api-contract-engineering
-description: Use when a wire format, public API, event schema or generated SDK changes across consumers. Verify mixed versions and specify rollout order.
+description: Use when a wire format, public API, event schema or generated SDK changes across consumers. Verify mixed versions and specify rollout order. Not for internal-only refactoring; use refactoring instead.
 ---
 
 # API Contract Engineering

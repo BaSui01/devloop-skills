@@ -1,6 +1,6 @@
 ---
 name: refactoring
-description: Use when changing internal structure while preserving observable behavior across callers or deployments. Separate changes to product rules from the mechanical migration.
+description: Use when changing internal structure while preserving observable behavior across callers or deployments. Separate changes to product rules from the mechanical migration. Not for cross-service boundary redesign; use architecture-engineering.
 ---
 
 # Refactoring

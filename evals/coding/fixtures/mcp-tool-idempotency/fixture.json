@@ -1,0 +1,7 @@
+{
+  "id": "mcp-tool-idempotency",
+  "skill": "mcp-agent-engineering",
+  "goal": "Validate MCP tool input fields strictly and deduplicate mutating calls by idempotencyKey",
+  "scope": ["tool-handler.mjs"],
+  "testCommand": ["node", "--test", "verify.mjs"]
+}

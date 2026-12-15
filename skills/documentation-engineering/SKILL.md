@@ -1,6 +1,6 @@
 ---
 name: documentation-engineering
-description: Use to write or reconcile user instructions, verify examples or address documentation drift across locales, generated output and shipped versions.
+description: Use to write or reconcile user instructions, verify examples or address documentation drift across locales, generated output and shipped versions. Not for architectural decision records; use decision-notes.
 ---
 
 # Documentation Engineering

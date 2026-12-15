@@ -1,6 +1,6 @@
 ---
 name: database-engineering
-description: Use for schema changes, backfills, transaction isolation, query plans or index selection. Distinguish production observations from isolated rehearsals.
+description: Use for schema changes, backfills, transaction isolation, query plans or index selection. Distinguish production observations from isolated rehearsals. Not for service handler wiring; use backend-engineering.
 ---
 
 # Database Engineering
@@ -15,7 +15,7 @@ Identify the engine, version, migration runner and transaction mode. Inspect the
 
 ## Verify recovery
 
-Exercise the competing writes in an isolated database. Keep locks short and acquire shared resources in consistent order. On a retryable serialization failure, retry the whole transaction within a bound. Account for external effects before any replay.
+Exercise the competing writes in an isolated database, and run [the SQL migration probe](scripts/check-migrations.mjs) on `.sql` files to catch blocking indexes, unbounded DML, or unsafe NOT NULL additions. Keep locks short and acquire shared resources in consistent order. On a retryable serialization failure, retry the whole transaction within a bound. Account for external effects before any replay.
 
 Report plans, invariant checks, compatibility window, observed lock time, rollback or forward-repair point and untested scale. Pause the rollout on broken invariants or breached operating limits.
 

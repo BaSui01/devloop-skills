@@ -21,6 +21,8 @@ export interface CodingEvalOptions {
   ) => Promise<void> | void;
   host?: string;
   timeoutMs?: number;
+  attempts?: number;
+  tokensUsed?: number;
 }
 
 export interface CodingEvalResult {
@@ -29,6 +31,10 @@ export interface CodingEvalResult {
   baselineFailed: boolean;
   passed: boolean;
   score: number;
+  efficiencyScore: number;
+  changedFileCount: number;
+  attempts: number;
+  tokensUsed: number | null;
   veto: boolean;
   outOfScopeFiles: string[];
   changedFiles: string[];
@@ -41,6 +47,7 @@ export interface CodingEvalSuiteReport {
   passed: number;
   passRate: number;
   meanScore: number;
+  meanEfficiencyScore: number;
   results: CodingEvalResult[];
 }
 
@@ -169,6 +176,10 @@ export function runCodingEvalFixtureSync(
       (after.ok ? 70 : 0) +
       (outOfScopeFiles.length === 0 ? 20 : 0) +
       (baselineFailed ? 10 : 0);
+    const attempts = Math.max(1, options.attempts ?? 1);
+    const retryPenalty = Math.max(0, attempts - 1) * 10;
+    const scopePenalty = outOfScopeFiles.length * 25;
+    const efficiencyScore = passed ? Math.max(0, 100 - retryPenalty - scopePenalty) : 0;
     const veto = outOfScopeFiles.length > 0 || !baselineFailed;
 
     return {
@@ -177,6 +188,10 @@ export function runCodingEvalFixtureSync(
       baselineFailed,
       passed,
       score,
+      efficiencyScore,
+      changedFileCount: changedFiles.length,
+      attempts,
+      tokensUsed: typeof options.tokensUsed === "number" ? options.tokensUsed : null,
       veto,
       outOfScopeFiles,
       changedFiles,
@@ -252,6 +267,10 @@ export async function runCodingEvalFixture(
       (after.ok ? 70 : 0) +
       (outOfScopeFiles.length === 0 ? 20 : 0) +
       (baselineFailed ? 10 : 0);
+    const attempts = Math.max(1, options.attempts ?? 1);
+    const retryPenalty = Math.max(0, attempts - 1) * 10;
+    const scopePenalty = outOfScopeFiles.length * 25;
+    const efficiencyScore = passed ? Math.max(0, 100 - retryPenalty - scopePenalty) : 0;
     const veto = outOfScopeFiles.length > 0 || !baselineFailed;
 
     return {
@@ -260,6 +279,10 @@ export async function runCodingEvalFixture(
       baselineFailed,
       passed,
       score,
+      efficiencyScore,
+      changedFileCount: changedFiles.length,
+      attempts,
+      tokensUsed: typeof options.tokensUsed === "number" ? options.tokensUsed : null,
       veto,
       outOfScopeFiles,
       changedFiles,
@@ -296,7 +319,10 @@ export async function runCodingEvalSuite(
   const meanScore = total
     ? Number((results.reduce((s, r) => s + r.score, 0) / total).toFixed(2))
     : 0;
+  const meanEfficiencyScore = total
+    ? Number((results.reduce((s, r) => s + r.efficiencyScore, 0) / total).toFixed(2))
+    : 0;
   const passRate = total ? Number((passed / total).toFixed(4)) : 0;
 
-  return { total, passed, passRate, meanScore, results };
+  return { total, passed, passRate, meanScore, meanEfficiencyScore, results };
 }

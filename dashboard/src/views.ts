@@ -497,7 +497,7 @@ export function renderSkills(data: DashboardData): string {
       .join("") || emptyState(t("暂无 Coding Eval 沙盒用例", "No coding eval fixtures found"));
 
   return `${summaryGrid}
-    ${boxSection(t("38 Skills 分层矩阵与使用归因", "Skills Tier Matrix & Attribution"), `<div class="skills-grid-wrap">${cardsHtml}</div>`)}
+    ${boxSection(t(`${cat.total} Skills 分层矩阵与使用归因`, `${cat.total} Skills Tier Matrix & Attribution`), `<div class="skills-grid-wrap">${cardsHtml}</div>`)}
     ${boxSection(t("Coding Eval 真实沙盒评测集", "Coding Eval Sandbox Fixtures"), evalsHtml)}`;
 }
 

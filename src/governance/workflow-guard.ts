@@ -151,20 +151,61 @@ export function validateSubagentReceipt(
   return { ok: true };
 }
 
+const DOMAIN_ROUTE_HINTS: Array<{ skill: string; pattern: RegExp }> = [
+  { skill: "database-engineering", pattern: /\b(?:sql|postgres|postgresql|sqlite|migration|index|backfill|query\s*plan)\b|数据库|迁移|索引|慢查询/i },
+  { skill: "react-typescript-engineering", pattern: /\b(?:react|tsx|jsx|next\.?js|hook|render|component)\b|组件|页面/i },
+  { skill: "ui-verification", pattern: /\b(?:layout|overflow|viewport|css|responsive|theme|dark\s*mode|screenshot)\b|布局|样式|响应式|截图/i },
+  { skill: "nodejs-typescript-engineering", pattern: /\b(?:node\.?js|esm|zod|typescript|child_process|spawnsync)\b/i },
+  { skill: "backend-engineering", pattern: /\b(?:golang|go\s+service|spring\s*boot|java|transaction|idempoten)\b|事务|幂等/i },
+  { skill: "python-engineering", pattern: /\b(?:python|fastapi|pytest|pydantic|asyncio|uv|pip)\b/i },
+  { skill: "ci-cd-containers", pattern: /\b(?:docker|dockerfile|kubernetes|k8s|github\s*actions|ci\/cd|workflow\s*yaml|helm)\b|容器|镜像|流水线/i },
+  { skill: "mcp-agent-engineering", pattern: /\b(?:mcp|model\s*context\s*protocol|tool\s*schema|skill\.md|subagent\s*hook)\b/i },
+  { skill: "security-engineering", pattern: /\b(?:auth|rbac|tenant|xss|csrf|ssrf|injection|secret|token)\b|鉴权|权限|租户|安全/i },
+  { skill: "git-pr-delivery", pattern: /\b(?:git|pull\s*request|pr\b|rebase|merge\s*conflict|commit)\b|提交|冲突|合并/i },
+  { skill: "code-review", pattern: /\b(?:review|audit\s+patch|inspect\s+diff)\b|审查|评审/i },
+];
+
 export function classifyUserIntent(message: string): {
   kind: "debug" | "change" | "question";
   skill: string | null;
+  suggestedSkills: string[];
   context: string;
 } {
   const trimmed = message.trim();
-  if (!trimmed) return { kind: "question", skill: null, context: "" };
+  if (!trimmed) return { kind: "question", skill: null, suggestedSkills: [], context: "" };
+  const domainMatches = DOMAIN_ROUTE_HINTS.filter((h) => h.pattern.test(trimmed))
+    .map((h) => h.skill)
+    .slice(0, 3);
+
   if (SYMPTOM_PATTERN.test(trimmed)) {
-    return { kind: "debug", skill: "diagnosing-bugs", context: SYMPTOM_CONTEXT };
+    const suggestedSkills = ["diagnosing-bugs", ...domainMatches.filter((s) => s !== "diagnosing-bugs")].slice(0, 4);
+    const extraHint = domainMatches.length ? ` Domain skills: ${domainMatches.join(", ")}.` : "";
+    return {
+      kind: "debug",
+      skill: "diagnosing-bugs",
+      suggestedSkills,
+      context: `${SYMPTOM_CONTEXT}${extraHint}`,
+    };
   }
   if (CHANGE_PATTERN.test(trimmed)) {
-    return { kind: "change", skill: "autonomous-development", context: CHANGE_CONTEXT };
+    const suggestedSkills = ["autonomous-development", ...domainMatches.filter((s) => s !== "autonomous-development")].slice(0, 4);
+    const extraHint = domainMatches.length ? ` Domain skills: ${domainMatches.join(", ")}.` : "";
+    return {
+      kind: "change",
+      skill: "autonomous-development",
+      suggestedSkills,
+      context: `${CHANGE_CONTEXT}${extraHint}`,
+    };
   }
-  return { kind: "question", skill: null, context: "" };
+  if (domainMatches.length > 0 && /\b(?:review|check|audit|inspect|how\s+to)\b|审查|排查/i.test(trimmed)) {
+    return {
+      kind: "question",
+      skill: domainMatches[0],
+      suggestedSkills: domainMatches,
+      context: `[Workflow] Relevant skills: ${domainMatches.join(", ")}. Keep read-only requests read-only.`,
+    };
+  }
+  return { kind: "question", skill: null, suggestedSkills: domainMatches, context: "" };
 }
 
 export function evaluateStopGate(projectDir: string): {

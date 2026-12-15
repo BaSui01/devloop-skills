@@ -22,4 +22,4 @@ Deliver clean, scoped, and verified changes from working tree to pull request wi
 ## CI Failure & Conflict Recovery
 
 - When CI fails, fetch the failing job log, reproduce the failure locally in `autonomous-development` or `nodejs-typescript-engineering` scope, fix the root cause, and re-verify before pushing.
-- Follow [the PR delivery checklist](references/checklist.md) for conflict resolution, commit message clarity, and handoff to `release-engineering` when tagging a release.
+- Follow [the PR delivery checklist](references/checklist.md) for conflict resolution, commit message clarity, container/workflow changes via `ci-cd-containers`, and handoff to `release-engineering` when tagging a release.

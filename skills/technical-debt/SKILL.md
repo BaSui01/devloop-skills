@@ -1,6 +1,6 @@
 ---
 name: technical-debt
-description: Use to prioritize maintenance work from recurring defects, change friction or architecture drift. Produce evidence, a small intervention and a follow-up measure.
+description: Use to prioritize maintenance work from recurring defects, change friction or architecture drift. Produce evidence, a small intervention and a follow-up measure. Not for urgent production fixes; use diagnosing-bugs.
 ---
 
 # Technical Debt

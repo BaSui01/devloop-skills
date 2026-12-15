@@ -190,7 +190,9 @@ export type SkillOptimizationStrategy =
   | "E_REMOVE_BAD"
   | "F_MERGE"
   | "G_SPLIT"
-  | "H_GENERATED";
+  | "H_GENERATED"
+  | "I_DESCRIPTION"
+  | "J_OFFLOAD_REF";
 
 export interface SkillCandidateSpec {
   id: string;
@@ -202,6 +204,7 @@ export interface SkillCandidateSpec {
   diffSummary: string;
   beforeContent: string;
   afterContent: string;
+  auxiliaryFiles?: Array<{ relativePath: string; content: string }>;
   expectedGain: string;
   riskScope: string[];
   applicableTasks: string[];

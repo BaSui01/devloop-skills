@@ -266,7 +266,7 @@ export function inspectContext(projectDir: string): ProjectContextInspection {
     };
   }
 
-  const current: ScanSnapshot = scan(root, { files: existing.files }, extract);
+  const current: ScanSnapshot = scan(root, { files: existing.files, verifyContent: true }, extract);
   const stale = current.fingerprint !== existing.fingerprint || current.changed.length > 0;
   if (stale) {
     issues.push(`${current.changed.length} file(s) changed since last context snapshot.`);

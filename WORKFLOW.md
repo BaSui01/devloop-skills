@@ -13,7 +13,7 @@ devloop-skills doctor
 devloop-skills verify
 ```
 
-`init` runs the project installer non-interactively. The default is the full set of 36 skills. `install` also supports global installation. Direct `sync-skills.mjs` use requires explicit `--with-rules`, `--with-hooks` and `--with-agents`. Use `--mode copy` for portable checkouts. A minimal or custom skill selection may require the host to perform missing steps directly.
+`init` runs the project installer non-interactively. The default is the full set of 41 skills. `install` also supports global installation. Direct `sync-skills.mjs` use requires explicit `--with-rules`, `--with-hooks` and `--with-agents`. Use `--mode copy` for portable checkouts. A minimal or custom skill selection may require the host to perform missing steps directly.
 
 | Host | Project-level integration | Run an agent |
 | --- | --- | --- |

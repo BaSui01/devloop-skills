@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { StorageHandle } from "../storage/store.js";
 import { KnowledgeLifecycleManager } from "../learning/knowledge-lifecycle.js";
 
@@ -7,6 +10,31 @@ export interface EvidenceSynthesisOptions {
   llmSynthFn?: (prompt: string) => string;
   maxLessons?: number;
   maxDiagnoses?: number;
+}
+
+/**
+ * Optional adapter to synthesize skill revisions via an authenticated local host CLI.
+ * Only invoke when explicitly opted in by policy/user.
+ */
+export function synthesizeWithHostCli(
+  host: "codex" | "antigravity" | "snow-cli",
+  prompt: string,
+  timeoutMs = 90_000
+): string {
+  const cmd =
+    host === "codex"
+      ? ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", prompt]
+      : host === "antigravity"
+        ? ["agy", "--print", prompt]
+        : ["snow", "--ask", prompt];
+  const res = spawnSync(cmd[0], cmd.slice(1), {
+    encoding: "utf8",
+    timeout: timeoutMs,
+    maxBuffer: 2 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (res.error || res.status !== 0) return "";
+  return String(res.stdout ?? "").trim();
 }
 
 /**
@@ -21,6 +49,10 @@ export function synthesizeEvidenceBasedCandidate(
 ): string {
   const maxLessons = options.maxLessons ?? 3;
   const maxDiagnoses = options.maxDiagnoses ?? 3;
+
+  const refPath = join(storage.projectRoot, "skills", skillId, "references", "learned-patterns.md");
+  const existingRef = existsSync(refPath) ? readFileSync(refPath, "utf8") : "";
+  const knownText = `${beforeContent}\n${existingRef}`;
 
   const knowledge = new KnowledgeLifecycleManager();
   const memories = knowledge
@@ -44,14 +76,14 @@ export function synthesizeEvidenceBasedCandidate(
   const evidenceLines: string[] = [];
   for (const m of memories) {
     const clean = m.content.trim().replace(/\s+/g, " ").slice(0, 180);
-    if (clean && !beforeContent.includes(clean)) {
+    if (clean && !knownText.includes(clean)) {
       evidenceLines.push(`- ${clean}`);
     }
   }
   for (const d of diagRows) {
     const normErr = String(d.normalized_error ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
     const fp = String(d.error_fingerprint ?? "").slice(0, 8);
-    if (normErr && !beforeContent.includes(normErr)) {
+    if (normErr && !knownText.includes(normErr)) {
       evidenceLines.push(`- Guard against recurring failure (${fp}, ${Number(d.cnt ?? 1)}x): ${normErr}`);
     }
   }

@@ -119,7 +119,8 @@ export class SkillEvolutionEngine {
     const vagueRules = lines.filter((l) => VAGUE_RULE_RE.test(l)).map((l) => l.slice(0, 120));
     const missingVerificationSteps = !/(?:verify|verification|check|test|assert|验证|检查|测试)/i.test(body);
     const byteSize = Buffer.byteLength(text, "utf8");
-    const exceedsRecommendedBudget = byteSize > RECOMMENDED_SKILL_BYTES;
+    const lineCount = text.split("\n").length;
+    const exceedsRecommendedBudget = byteSize > RECOMMENDED_SKILL_BYTES || lineCount > 500;
 
     const projectConflicts: string[] = [];
     const guidePath = join(projectRoot, ".agents", "rules", "project-guide.md");
@@ -239,11 +240,14 @@ export class SkillEvolutionEngine {
 
     const candidates: SkillCandidateSpec[] = [];
 
+    let auxiliaryFiles: Array<{ relativePath: string; content: string }> | undefined;
+
     for (const strategy of strategies) {
       let nextBody = body.trim();
       let nextDesc = description;
       let reason = "";
       let expectedGain = "";
+      auxiliaryFiles = undefined;
 
       if (strategy === "A_MINIMAL") {
         const addition = lessonTexts[0];
@@ -325,6 +329,45 @@ export class SkillEvolutionEngine {
         nextBody = filtered;
         reason = "Removed vague, contradictory, or project-conflicting instructions";
         expectedGain = "Eliminate conflicting guidance and improve execution consistency";
+      } else if (strategy === "I_DESCRIPTION") {
+        const hasNegBoundary = /\b(?:do not|don't|not for|not a|skip|exclude|instead|for\s+[\w-]+\s+use|use\s+[\w-]+\s+for)\b|不要|不适用/i.test(
+          nextDesc
+        );
+        const counterLesson = activeMemories.find((m) => m.type === "counter_example" || m.type === "failure_pattern");
+        if (hasNegBoundary && !counterLesson) continue;
+        let updated = nextDesc.trim();
+        if (!hasNegBoundary && updated.length < 480) {
+          updated = `${updated.replace(/\.$/, "")}. Skip outside ${skillId} scope.`;
+        } else if (counterLesson && updated.length < 460) {
+          const hint = counterLesson.text.replace(/\s+/g, " ").trim().slice(0, 90).replace(/\.$/, "");
+          if (!updated.toLowerCase().includes(hint.toLowerCase().slice(0, 24))) {
+            updated = `${updated.replace(/\.$/, "")}; ${hint}.`;
+          }
+        }
+        if (updated === nextDesc) continue;
+        nextDesc = updated;
+        reason = "Refined L1 frontmatter description trigger clarity and negative boundary";
+        expectedGain = "Improve skill selection precision and reduce false-positive routing";
+      } else if (strategy === "J_OFFLOAD_REF") {
+        const sections = nextBody.split(/(?=^##\s+)/m);
+        const offloadIdx = sections.findIndex((s) =>
+          /^##\s+(?:Observed Failure Prevention|Learned Constraints|Guardrails & Counter-Examples)\b/i.test(s.trim())
+        );
+        if (offloadIdx === -1) continue;
+        const extractedSection = sections[offloadIdx].trim();
+        const refRel = `skills/${skillId}/references/learned-patterns.md`;
+        const refAbs = join(storage.projectRoot, refRel);
+        const existingRef = existsSync(refAbs) ? readFileSync(refAbs, "utf8").trim() : `# Learned Patterns (${skillId})`;
+        if (existingRef.includes(extractedSection)) {
+          sections[offloadIdx] = "## Learned Patterns\n\nSee [learned patterns](references/learned-patterns.md) for historical failure guards.";
+        } else {
+          const nextRef = `${existingRef}\n\n${extractedSection}\n`;
+          auxiliaryFiles = [{ relativePath: refRel, content: nextRef }];
+          sections[offloadIdx] = "## Learned Patterns\n\nSee [learned patterns](references/learned-patterns.md) for historical failure guards.";
+        }
+        nextBody = sections.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+        reason = "Offloaded accumulated guardrails from L2 SKILL.md to L3 references/ for progressive disclosure";
+        expectedGain = "Keep L2 SKILL.md concise within context budget while preserving full evidence";
       } else if (strategy === "H_GENERATED" && options.customSynthFn) {
         const generatedFull = options.customSynthFn(beforeContent, { audit, lessons: lessonTexts });
         if (!generatedFull || generatedFull === beforeContent) continue;
@@ -359,6 +402,7 @@ export class SkillEvolutionEngine {
         diffSummary: `${Buffer.byteLength(beforeContent)}B -> ${gate.byteSize}B (${(gate.growthRatio * 100).toFixed(1)}%)`,
         beforeContent,
         afterContent,
+        ...(auxiliaryFiles?.length ? { auxiliaryFiles } : {}),
         expectedGain,
         riskScope: [`skills/${skillId}`],
         applicableTasks: [skillId],

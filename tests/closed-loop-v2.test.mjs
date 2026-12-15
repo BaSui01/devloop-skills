@@ -178,7 +178,10 @@ test("P0-3: workflow-guard, antigravity-hook, and MCP read-only/writable tools e
 
   assert.equal(validateSubagentReceipt({ status: "passed", files: ["a.ts"], gates: [{ command: "npm test", exitCode: 0 }], acceptance: [{ id: "1", verified: true, evidence: "ok" }] }).ok, true);
   assert.equal(validateSubagentReceipt("failed without evidence").ok, false);
-  assert.equal(classifyUserIntent("API returns 500 error").kind, "debug");
+  const debugIntent = classifyUserIntent("API returns 500 error");
+  assert.equal(debugIntent.kind, "debug");
+  assert.ok(classifyUserIntent("Review this SQL migration for Postgres index locking").suggestedSkills.includes("database-engineering"));
+  assert.ok(classifyUserIntent("Harden Dockerfile and GitHub Actions workflow").suggestedSkills.includes("ci-cd-containers"));
 
   mkdirSync(join(dir, ".agents", "state"), { recursive: true });
   writeFileSync(join(dir, ".agents", "state", "current-task.json"), JSON.stringify({ current: { goal: "Fix bug", phase: "diagnose" } }));
@@ -216,7 +219,7 @@ test("P0-3: workflow-guard, antigravity-hook, and MCP read-only/writable tools e
 
 test("P1-1: coding eval fixtures fail on baseline, pass on targeted fix, and veto out-of-scope edits", async () => {
   const fixtures = listCodingFixtures(repoRoot);
-  assert.equal(fixtures.length, 4);
+  assert.equal(fixtures.length, 7);
 
   const patches = {
     "idempotency-race": (ws) => {
@@ -271,6 +274,58 @@ export function updateOrderStatus(actor, orderId, status) {
 }`
       );
     },
+    "sql-migration-backfill": (ws) => {
+      writeFileSync(
+        join(ws, "backfill.mjs"),
+        `export function runBackfill(rows) {
+  for (const row of rows) {
+    if (!row.orgId) row.orgId = \`org-\${row.tenant}\`;
+  }
+  return rows;
+}`
+      );
+    },
+    "stale-async-request": (ws) => {
+      writeFileSync(
+        join(ws, "search-controller.mjs"),
+        `export class SearchController {
+  constructor(fetcher) {
+    this.fetcher = fetcher;
+    this.state = { query: "", items: [] };
+    this.seq = 0;
+  }
+  async search(query) {
+    const id = ++this.seq;
+    const items = await this.fetcher(query);
+    if (id === this.seq) this.state = { query, items };
+    return this.state;
+  }
+}`
+      );
+    },
+    "mcp-tool-idempotency": (ws) => {
+      writeFileSync(
+        join(ws, "tool-handler.mjs"),
+        `export class McpToolDispatcher {
+  constructor() {
+    this.created = [];
+    this.byKey = new Map();
+  }
+  invoke(args) {
+    if (!args || typeof args.title !== "string" || !args.title.trim()) {
+      return { isError: true, error: "title is required" };
+    }
+    if (args.idempotencyKey && this.byKey.has(args.idempotencyKey)) {
+      return { isError: false, record: this.byKey.get(args.idempotencyKey) };
+    }
+    const rec = { id: this.created.length + 1, title: args.title, key: args.idempotencyKey };
+    this.created.push(rec);
+    if (args.idempotencyKey) this.byKey.set(args.idempotencyKey, rec);
+    return { isError: false, record: rec };
+  }
+}`
+      );
+    },
   };
 
   for (const f of fixtures) {
@@ -278,8 +333,15 @@ export function updateOrderStatus(actor, orderId, status) {
     assert.equal(res.baselineFailed, true, f.id);
     assert.equal(res.passed, true, f.id);
     assert.equal(res.score, 100, f.id);
+    assert.equal(res.efficiencyScore, 100, f.id);
     assert.equal(res.veto, false, f.id);
   }
+
+  const retryPenalized = await runCodingEvalFixture(fixtures[0].fixtureDir, {
+    solverFn: patches[fixtures[0].id],
+    attempts: 3,
+  });
+  assert.equal(retryPenalized.efficiencyScore, 80);
 
   // Out-of-scope edit triggers veto
   const vetoRes = await runCodingEvalFixture(fixtures[0].fixtureDir, {
@@ -324,10 +386,16 @@ description: Use when diagnosing bugs, crashes, or regressions in source code.
 
     const evo = new SkillEvolutionEngine();
     const cands = evo.generateCandidates(storage, "diagnosing-bugs", {
-      strategies: ["H_GENERATED"],
+      strategies: ["I_DESCRIPTION", "H_GENERATED"],
       customSynthFn: (before) => synthesizeEvidenceBasedCandidate(storage, "diagnosing-bugs", before),
     });
-    assert.equal(cands.length, 1);
+    assert.equal(cands.length, 2);
+    const offloadTarget = join(dir, "skills", "diagnosing-bugs", "SKILL.md");
+    writeFileSync(offloadTarget, synth);
+    const offloaded = evo.generateCandidates(storage, "diagnosing-bugs", { strategies: ["J_OFFLOAD_REF"] });
+    assert.equal(offloaded.length, 1);
+    assert.ok(offloaded[0].auxiliaryFiles?.[0]?.relativePath.endsWith("references/learned-patterns.md"));
+    assert.match(offloaded[0].afterContent, /references\/learned-patterns\.md/);
 
     const ctrl = new SelfDevelopmentController();
     const p1 = ctrl.planAndExecuteSelfImprovement(storage, dir, { enqueue: true, maxFindings: 2 });
@@ -372,6 +440,26 @@ test("P2: stack-aware skill routing and all 5 executable probe scripts work as e
   writeFileSync(beforeJson, JSON.stringify({ routes: { "/orders": { required: ["id"], response: { total: "number" } } } }));
   writeFileSync(afterJson, JSON.stringify({ routes: { "/orders": { required: ["id"], response: { totalCents: "number" } } } }));
   assert.equal(runProbe("skills/api-contract-engineering/scripts/check-contract-diff.mjs", [beforeJson, afterJson]).status, 1);
+
+  writeFileSync(join(dir, "App.tsx"), 'export function App({items}:{items: any[]}) { return <div>{items.map((x, i) => <span key={i}>{x}</span>)}</div>; }\n');
+  assert.equal(runProbe("skills/react-typescript-engineering/scripts/probe-react.mjs", [dir]).status, 1);
+
+  writeFileSync(join(dir, "001.sql"), "ALTER TABLE orders ADD COLUMN org_id TEXT NOT NULL;\n");
+  assert.equal(runProbe("skills/database-engineering/scripts/check-migrations.mjs", [dir]).status, 1);
+
+  writeFileSync(join(dir, "handler.go"), 'package main\nimport "fmt"\nfunc q(id string) string { return fmt.Sprintf("SELECT * FROM users WHERE id = %s", id) }\n');
+  assert.equal(runProbe("skills/backend-engineering/scripts/probe-backend.mjs", [dir]).status, 1);
+
+  writeFileSync(join(dir, "svc.py"), 'import subprocess\ndef run_cmd(x, buf=[]): subprocess.run(x, shell=True)\n');
+  assert.equal(runProbe("skills/python-engineering/scripts/probe-python.mjs", [dir]).status, 1);
+
+  writeFileSync(join(dir, "Dockerfile"), "FROM node:latest\nCMD [\"node\",\"index.js\"]\n");
+  assert.equal(runProbe("skills/ci-cd-containers/scripts/check-ci-docker.mjs", [dir]).status, 1);
+
+  writeFileSync(join(dir, "mcp-server.ts"), 'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nconsole.log("oops");\n');
+  assert.equal(runProbe("skills/mcp-agent-engineering/scripts/check-mcp-schema.mjs", [dir]).status, 1);
+
+  assert.equal(runProbe("skills/code-review/scripts/summarize-diff-risk.mjs", [dir]).status, 0);
 });
 
 test("WebUI-1: detectDefaultVerificationGates auto-populates init gates without overwriting custom gates", (t) => {
@@ -429,8 +517,8 @@ test("WebUI-2: dashboardData, /api/control, and /api/events/stream enforce secur
   s.close();
 
   const data = dashboardData(dir, { controlEnabled: true });
-  assert.ok(data.skillsCatalog && data.skillsCatalog.total >= 38);
-  assert.equal(data.codingEvals?.length, 4);
+  assert.ok(data.skillsCatalog && data.skillsCatalog.total >= 41);
+  assert.equal(data.codingEvals?.length, 7);
   assert.equal(data.tieredGates?.length, 1);
   assert.equal(data.tieredGates?.[0].name, "node-ver");
   assert.equal(data.handoffs?.length, 1);
@@ -523,7 +611,7 @@ test("WebUI-3: redesigned browser UI renders loop hero, skills matrix, drawer, c
   await page.locator("#theme-toggle").click();
   assert.ok(["light", "dark"].includes(await page.evaluate(() => document.documentElement.dataset.theme ?? "")));
 
-  // Navigate to #skills, verify 38 skills & 4 coding eval fixtures, open Slide-over Drawer
+  // Navigate to #skills, verify 41 skills & 7 coding eval fixtures, open Slide-over Drawer
   await page.locator('#nav a[href="#skills"]').click();
   await page.locator(".skill-card").first().waitFor();
   await page.locator("text=idempotency-race").waitFor();

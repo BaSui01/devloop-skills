@@ -1,6 +1,6 @@
 ---
 name: release-engineering
-description: Use for release preparation, package verification, staged rollout or rollback rehearsal. Distinguish local readiness from publication and production health.
+description: Use for release preparation, package verification, staged rollout or rollback rehearsal. Distinguish local readiness from publication and production health. Not for routine branch commits or PR hygiene; use git-pr-delivery.
 ---
 
 # Release Engineering
