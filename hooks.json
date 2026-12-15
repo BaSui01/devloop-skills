@@ -1,14 +1,30 @@
 {
   "devloop-lifecycle": {
-    "Stop": [
+    "enabled": true,
+    "PreInvocation": [
       {
+        "type": "command",
+        "command": "node ./scripts/antigravity-hook.mjs --agy",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file",
         "hooks": [
           {
             "type": "command",
-            "command": "node ./scripts/antigravity-hook.mjs",
+            "command": "node ./scripts/antigravity-hook.mjs --agy",
             "timeout": 5
           }
         ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/antigravity-hook.mjs --agy",
+        "timeout": 5
       }
     ]
   }
